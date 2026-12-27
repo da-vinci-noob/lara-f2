@@ -13,6 +13,7 @@ struct RemoteView: View {
     @State private var statusBarTimeFormat: String = "HH:mm"
     @State private var running: Bool = false
     @State private var columns: Int = 5
+    @State private var labelsHidden: Bool = false
     @State private var performanceHUD: Int = -1
     @AppStorage("rcdockunlimited") private var rcdockunlimited: Bool = false
     @State private var customProcessName: String = "SpringBoard"
@@ -51,12 +52,19 @@ struct RemoteView: View {
 
             Section {
                 Button {
-                    run("Hide Icon Labels") {
+                    let show = labelsHidden
+                    run(show ? "Show Icon Labels" : "Hide Icon Labels") {
+                        if show {
+                            let shown = show_icon_labels(mgr.sbProc)
+                            return "show_icon_labels() -> \(shown)"
+                        }
                         let hidden = hide_icon_labels(mgr.sbProc)
                         return "hide_icon_labels() -> \(hidden)"
+                    } onComplete: { _ in
+                        refreshLabelState()
                     }
                 } label: {
-                    Text("Hide Icon Labels")
+                    Text(labelsHidden ? "Show Icon Labels" : "Hide Icon Labels")
                 }
             } header: {
                 Text("SpringBoard")
@@ -522,9 +530,27 @@ struct RemoteView: View {
             }
         }
         .navigationTitle(Text("Tweaks"))
+        .onAppear {
+            refreshLabelState()
+        }
+        .onChange(of: mgr.rcready) { ready in
+            if ready { refreshLabelState() }
+        }
         .onDisappear {
             if freakyrunning, let proc = mgr.sbProc {
                 stopfreakydog(proc)
+            }
+        }
+    }
+
+    private func refreshLabelState() {
+        guard mgr.rcready, let proc = mgr.sbProc else { return }
+        DispatchQueue.global(qos: .userInitiated).async {
+            let hidden = icon_labels_hidden(proc)
+            if hidden >= 0 {
+                DispatchQueue.main.async {
+                    self.labelsHidden = (hidden == 1)
+                }
             }
         }
     }

@@ -235,6 +235,7 @@ struct lara: App {
                                     if CommandLine.arguments.contains("-rcthide") { testMode |= 2 }
                                     if CommandLine.arguments.contains("-rctmethods") { testMode |= 4 }
                                     if CommandLine.arguments.contains("-rctonce") { testMode |= 8 }
+                                    if CommandLine.arguments.contains("-rctshow") { testMode |= 16 }
                                     let r = target.withCString { lara_rctest2($0, killSB, reenter, testMode) }
                                     print("[rctwice] result=\(r)")
                                     fflush(stdout)

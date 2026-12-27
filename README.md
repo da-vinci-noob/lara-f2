@@ -58,8 +58,9 @@ Concretely:
   verifies `maximumIconCount`), Floating Dock (iOS 27
   `SBFloatingDockController initWithWindowScene:homeScreenContextProvider:applicationController:`
   invoked on SpringBoard's main thread via `NSInvocation`, then presented with the stock
-  dock container hidden), and Hide Icon Labels (`SBIconView allowsLabelArea` swizzle +
-  recursive view walk). Test flags: `-rctwice`, `-rctfloating`, `-rcthide`, `-rctmethods`,
+  dock container hidden), and Icon Labels toggle (`SBIconView allowsLabelArea` swizzle +
+  recursive view walk; button switches between Hide Icon Labels and Show Icon Labels).
+  Test flags: `-rctwice`, `-rctfloating`, `-rcthide`, `-rctmethods`,
   `-rctonce`, `-rcttarget SpringBoard`.
 * **Lifecycle**: background/respring tears down the socket carrier and RemoteCall
   synchronously and re-initializes cleanly on foreground; the respring overlay is one-shot
@@ -146,11 +147,7 @@ xcrun devicectl device process launch --console --terminate-existing \
 See [docs/BUILD.md](docs/BUILD.md) for packaging, the CLI modes (`-primtest`, `-captest`,
 `-autorun`, `-rcdump3`, `-rctwice`, `-rctfloating`, `-rcthide`), and the device safety checklist.
 
-**CI / IPA builds**: `.github/workflows/build.yml` runs `scripts/build_ipa.sh` on pushes to
-`main`, pull requests, and manual dispatch. It uploads `build/lara.ipa` as `lara-ipa` for
-PRs and `release-ipa` for `main`, and updates the `nightly` release on `main`.
-
-To build the IPA locally:
+**IPA builds**: local script only (no CI build trigger):
 
 ```bash
 brew install ldid   # one-time

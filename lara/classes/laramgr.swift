@@ -445,8 +445,16 @@ final class laramgr: ObservableObject {
         logmsg("lifecycle foreground reinit (rc=\(reinitRc))")
         run { [weak self] success in
             guard let self else { return }
-            if success && reinitRc {
-                self.rcinit(process: "SpringBoard", migbypass: false)
+            if success {
+                if reinitRc {
+                    self.rcinit(process: "SpringBoard", migbypass: false)
+                }
+            } else if self.pendingTeardownReason != nil || self.lifecycleTeardownInFlight {
+                // A foreground reinit was interrupted by another lifecycle
+                // transition (ds_run returns -99); keep the intent so the next
+                // foreground retries instead of leaving the UI without KRW/RC.
+                self.wasDsReadyBeforeLifecycle = true
+                self.wasRcReadyBeforeLifecycle = reinitRc
             }
         }
     }
