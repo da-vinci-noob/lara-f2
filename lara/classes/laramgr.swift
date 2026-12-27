@@ -91,6 +91,8 @@ final class laramgr: ObservableObject {
     @Published var showrespring: Bool = false
     
     @Published var showLogs: Bool = false
+    @Published var appInBackground: Bool = false
+    @Published var profileReady: Bool = false
     
     var sbProc: RemoteCall?
     var ytProc: RemoteCall?
@@ -105,6 +107,7 @@ final class laramgr: ObservableObject {
     var pendingTeardownReinitAfter: Bool = true
     var pendingTeardownWaitSeconds: Double = 3.0
     var respringInProgress: Bool = false
+    var backgroundSuspendInFlight = false
     
     static let shared = laramgr()
     static let fontpath = "/System/Library/Fonts/Core/SFUI.ttf"
@@ -129,13 +132,20 @@ final class laramgr: ObservableObject {
             completion?(false)
             return
         }
-        guard lara_profile_ready() else {
+        // Revalidate the signed profile on every run.  This closes the
+        // fail-closed gap where a stale profile-ready flag let run() start
+        // ds_run() and hit PROFILE_INCOMPLETE on an unsupported build (#106).
+        let profileOK = lara_profile_init(nil, nil)
+        profileReady = profileOK
+        guard profileOK else {
+            let machine = String(cString: lara_profile_current_machine())
+            let build = String(cString: lara_profile_current_build())
             dsattempted = true
             dsfailed = true
-            dsstatus = L("Unsupported device or iOS build: no signed profile available")
-            print("[run] blocked: no signed profile for this device/build")
+            dsstatus = LF("Unsupported device or iOS build (%@ / %@): no signed profile available.", machine, build)
+            print("[run] blocked: no signed profile for \(machine)/\(build)")
             fflush(stdout)
-            logmsg("(offs) no signed profile for this device/build; exploit disabled gracefully")
+            logmsg("(offs) no signed profile for \(machine)/\(build); exploit disabled gracefully. Supported: iOS 27.0–27.2.1.")
             completion?(false)
             return
         }
@@ -264,6 +274,37 @@ final class laramgr: ObservableObject {
         globallogger.log("panic disabled in data-only libkrw port (RO write not supported)")
     }
 
+    @discardableResult
+    private func remoteKillSpringBoard(_ proc: RemoteCall) -> Bool {
+        let RTLD_DEFAULT = UnsafeMutableRawPointer(bitPattern: -2)
+        guard let getpidPtr = dlsym(RTLD_DEFAULT, "getpid"),
+              let killPtr = dlsym(RTLD_DEFAULT, "kill") else {
+            logmsg("(respring) remote kill symbols missing")
+            return false
+        }
+        let pid = proc.doStable(
+            withTimeout: 100,
+            functionName: UnsafeMutablePointer(mutating: "getpid"),
+            functionPointer: getpidPtr,
+            args: nil,
+            argCount: 0
+        )
+        logmsg("(respring) remote getpid=\(pid)")
+        guard pid > 0 else { return false }
+        var args: [UInt64] = [UInt64(pid), 9]
+        let ret = args.withUnsafeMutableBufferPointer { buffer -> UInt in
+            proc.doStable(
+                withTimeout: 80,
+                functionName: UnsafeMutablePointer(mutating: "kill"),
+                functionPointer: killPtr,
+                args: buffer.baseAddress,
+                argCount: 2
+            )
+        }
+        logmsg("(respring) remote kill(\(pid), SIGKILL)=\(ret)")
+        return true
+    }
+
     func respring() {
         guard !showrespring, !respringInProgress else { return }
         if lifecycleTeardownInFlight {
@@ -274,26 +315,59 @@ final class laramgr: ObservableObject {
             return
         }
         respringInProgress = true
-        logmsg("(respring) preparing: tearing down RemoteCall and carrier first")
-        // Never trigger the respring overlay until cleanupQueue has finished
-        // destroying RemoteCall and the socket carrier.  If an exploit run is
-        // active, teardown is deferred until the cancelled run exits, then the
-        // completion below shows the overlay.  Do not auto-reinit after a
-        // respring.
-        teardownForLifecycle(reason: "respring", completion: { [weak self] in
+        logmsg("(respring) preparing: killing SpringBoard then tearing down RemoteCall and carrier")
+        lara_flush_font_caches()
+
+        let tearDown: (Bool) -> Void = { [weak self] killed in
             guard let self else { return }
-            self.respringInProgress = false
-            guard !self.lifecycleTeardownInFlight else { return }
-            self.logmsg("(respring) teardown complete; triggering respring overlay")
-            self.showrespring = true
-            DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) { [weak self] in
+            self.teardownForLifecycle(reason: "respring", completion: { [weak self] in
                 guard let self else { return }
-                if self.showrespring {
-                    self.showrespring = false
-                    self.logmsg("(respring) overlay cleared")
+                self.respringInProgress = false
+                guard !self.lifecycleTeardownInFlight else { return }
+                if killed {
+                    self.logmsg("(respring) SpringBoard kill sent; waiting for launchd restart")
+                    return
+                }
+                self.logmsg("(respring) remote kill unavailable; falling back to WebKit respring overlay")
+                self.showrespring = true
+                DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) { [weak self] in
+                    guard let self else { return }
+                    if self.showrespring {
+                        self.showrespring = false
+                        self.logmsg("(respring) overlay cleared")
+                    }
+                }
+            }, reinitAfter: false, waitSeconds: 10.0)
+        }
+
+        if rcready, let proc = sbProc {
+            DispatchQueue.global(qos: .userInitiated).async {
+                let killed = self.remoteKillSpringBoard(proc)
+                DispatchQueue.main.async {
+                    guard self.rcready, self.sbProc === proc else {
+                        tearDown(false)
+                        return
+                    }
+                    tearDown(killed)
                 }
             }
-        }, reinitAfter: false, waitSeconds: 10.0)
+        } else if dsready {
+            DispatchQueue.global(qos: .userInitiated).async {
+                let proc = RemoteCall(process: "SpringBoard", useMigFilterBypass: false)
+                guard let proc else {
+                    DispatchQueue.main.async { tearDown(false) }
+                    return
+                }
+                DispatchQueue.main.sync {
+                    self.sbProc = proc
+                    self.rcready = true
+                }
+                let killed = self.remoteKillSpringBoard(proc)
+                DispatchQueue.main.async { tearDown(killed) }
+            }
+        } else {
+            tearDown(false)
+        }
     }
 
     // MARK: - App lifecycle teardown / foreground re-init
@@ -359,6 +433,7 @@ final class laramgr: ObservableObject {
         cleanupQueue.async {
             print("[lifecycle] cleanupQueue: destroy remote call begin")
             fflush(stdout)
+            cy_clear_external_proc()
             proc?.destroy()
             print("[lifecycle] cleanupQueue: destroy remote call done; yt begin")
             fflush(stdout)
@@ -412,21 +487,123 @@ final class laramgr: ObservableObject {
         dsrunning = false
         // Synchronous last-chance cleanup on terminate: restore carrier/socket
         // and drop any target exception port before the process exits.
+        cy_clear_external_proc()
         proc?.destroy()
         yt?.destroy()
         ds_fini()
         lifecycleTeardownInFlight = false
     }
 
-    func handleSceneBecameActive() {
-        print("[lifecycle] handleSceneBecameActive dsready=\(dsready) rcready=\(rcready) wasDs=\(wasDsReadyBeforeLifecycle) wasRc=\(wasRcReadyBeforeLifecycle) inFlight=\(lifecycleTeardownInFlight)")
+    // Backgrounding keeps the kernel exploit/KRW/socket carrier alive but tears
+    // down the SpringBoard RemoteCall session and its status overlays.  Keeping
+    // a synthetic SpringBoard worker alive while the app is suspended allowed
+    // an app-switcher kill to leave SpringBoard with a dead exception port /
+    // parked thread (immediate reboot, #94 v1.0.30 log).  Foreground only
+    // reinitializes RemoteCall; ds_run() is never rerun.
+    func suspendForBackground(completion: @escaping () -> Void) {
+        if backgroundSuspendInFlight || lifecycleTeardownInFlight {
+            completion()
+            return
+        }
+        if appInBackground {
+            completion()
+            return
+        }
+        backgroundSuspendInFlight = true
+        sceneIsActive = false
+        appInBackground = true
+        lifecycleGeneration &+= 1
+        let hadRc = rcready || sbProc != nil || ytProc != nil
+        wasRcReadyBeforeLifecycle = hadRc
+        let proc = sbProc
+        let yt = ytProc
+        sbProc = nil
+        ytProc = nil
+        rcready = false
+        rcrunning = false
+        rcLastError = nil
+        print("[lifecycle] suspendForBackground begin hadRc=\(hadRc) proc=\(proc != nil) yt=\(yt != nil)")
         fflush(stdout)
-        // Re-arm the socket carrier parked by handlebg before any tweak runs.
-        ds_socket_rearm()
+        logmsg("lifecycle background: suspending RemoteCall/carrier (hadRc=\(hadRc)); exploit context preserved")
+        cleanupQueue.async { [weak self] in
+            cy_stop_all_status_overlays()
+            cy_quiesce_external_proc()
+            cy_clear_external_proc()
+            proc?.destroy()
+            yt?.destroy()
+            // Restore the kernel socket queue and close the carrier fds so an
+            // app-switcher SIGKILL cannot tear down a socket pointing at our
+            // user-page fake mbuf (#94).
+            ds_suspend_carrier()
+            print("[lifecycle] suspendForBackground cleanup done (carrier suspended)")
+            fflush(stdout)
+            DispatchQueue.main.async {
+                guard let self else { return }
+                self.backgroundSuspendInFlight = false
+                completion()
+                if self.sceneIsActive && self.dsready {
+                    self.resumeAfterBackground()
+                }
+            }
+        }
+    }
+
+    func resumeAfterBackground() {
+        guard dsready else {
+            maybeReinitAfterLifecycle()
+            return
+        }
+        wasDsReadyBeforeLifecycle = false
+        let carrierRc = ds_resume_carrier()
+        print("[lifecycle] resumeAfterBackground carrier=\(carrierRc) hadRc=\(wasRcReadyBeforeLifecycle)")
+        fflush(stdout)
+        if wasRcReadyBeforeLifecycle {
+            wasRcReadyBeforeLifecycle = false
+            logmsg("lifecycle foreground: carrier resumed (\(carrierRc)); reinitializing RemoteCall only")
+            rcinit(process: "SpringBoard", migbypass: false)
+        } else {
+            logmsg("lifecycle foreground: carrier resumed (\(carrierRc)); exploit context preserved")
+        }
+    }
+
+    func handleSceneBecameActive() {
+        print("[lifecycle] handleSceneBecameActive dsready=\(dsready) rcready=\(rcready) wasDs=\(wasDsReadyBeforeLifecycle) wasRc=\(wasRcReadyBeforeLifecycle) inFlight=\(lifecycleTeardownInFlight) suspend=\(backgroundSuspendInFlight)")
+        fflush(stdout)
         sceneIsActive = true
+        appInBackground = false
+        cy_resume_external_proc()
         if showrespring {
             showrespring = false
             logmsg("(respring) overlay cleared on foreground")
+        }
+        if backgroundSuspendInFlight {
+            logmsg("lifecycle foreground: suspend still in flight; will resume when cleanup completes")
+            return
+        }
+        // Never rerun ds_run() on foreground: only reopen the socket carrier
+        // and reinitialize RemoteCall if it was active before suspension.
+        if dsready {
+            if let proc = sbProc, rcready {
+                let pid = proc.pid
+                if pid > 0 && kill(pid, 0) != 0 && errno == ESRCH {
+                    logmsg("lifecycle foreground: SpringBoard pid \(pid) gone; reinitializing RemoteCall")
+                    rcready = false
+                    sbProc = nil
+                    cleanupQueue.async { [weak self] in
+                        cy_clear_external_proc()
+                        proc.destroy()
+                        DispatchQueue.main.async {
+                            guard let self, self.dsready, self.sceneIsActive else { return }
+                            self.rcinit(process: "SpringBoard", migbypass: false)
+                        }
+                    }
+                } else {
+                    logmsg("lifecycle foreground: preserving exploit and RemoteCall")
+                }
+            } else {
+                resumeAfterBackground()
+            }
+            return
         }
         maybeReinitAfterLifecycle()
     }
@@ -962,7 +1139,10 @@ final class laramgr: ObservableObject {
                     self.logmsg("remote call init finished after lifecycle teardown; discarding")
                     self.rcrunning = false
                     if let proc {
-                        self.cleanupQueue.async { proc.destroy() }
+                        self.cleanupQueue.async {
+                            cy_clear_external_proc()
+                            proc.destroy()
+                        }
                     }
                     completion?(false)
                     return
@@ -1039,6 +1219,7 @@ final class laramgr: ObservableObject {
         sbProc = nil
         ytProc = nil
         cleanupQueue.async { [weak self] in
+            cy_clear_external_proc()
             proc?.destroy()
             yt?.destroy()
             DispatchQueue.main.async {

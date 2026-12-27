@@ -98,6 +98,9 @@ struct lara: App {
             .sheet(isPresented: $iconthememgr.showFixupSheet) {
                 IconThemeFixupView()
             }
+            .onOpenURL { url in
+                _ = CyanideHomeURLHandler.handle(url)
+            }
             .onAppear {
                 let isAutorun = CommandLine.arguments.contains("-autorun") || CommandLine.arguments.contains("-primtest") || CommandLine.arguments.contains("-rcprobe") || CommandLine.arguments.contains("-rctest") || CommandLine.arguments.contains("-rctwice") || CommandLine.arguments.contains("-rcdump2") || CommandLine.arguments.contains("-rcdump3") || CommandLine.arguments.contains("-lifetest") || CommandLine.arguments.contains("-sysinit") || CommandLine.arguments.contains("-sigtermtest") || CommandLine.arguments.contains("-doubleinit") || CommandLine.arguments.contains("-tweakstest")
                 gAutorunMode = isAutorun
@@ -124,9 +127,29 @@ struct lara: App {
                 }
                 _ = RemoteProfileUpdater.shared.ensureProfileForStartup()
                 offsets_init()
+                mgr.profileReady = lara_profile_ready()
                 init_offsets()
-                if !CommandLine.arguments.contains("-profiletest") && !CommandLine.arguments.contains("-profilenet") {
-                    RemoteProfileUpdater.shared.startAsync()
+                if isAutorun && CommandLine.arguments.contains("-profileindex") {
+                    _ = RemoteProfileUpdater.shared.runIndexDiagnostic()
+                    if CommandLine.arguments.contains("-profileindexonly") {
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { exit(0) }
+                        return
+                    }
+                }
+                if isAutorun && CommandLine.arguments.contains("-profilerefresh") {
+                    let sem = DispatchSemaphore(value: 0)
+                    var refreshOK = false
+                    RemoteProfileUpdater.shared.refreshProfile { ok, status in
+                        print("[profilerefresh] result=\(ok ? 1 : 0) status=\(status)")
+                        fflush(stdout)
+                        refreshOK = ok
+                        sem.signal()
+                    }
+                    _ = sem.wait(timeout: .now() + 25)
+                    if CommandLine.arguments.contains("-profilerefreshonly") {
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { exit(refreshOK ? 0 : 1) }
+                        return
+                    }
                 }
                 iconthememgr.startPendingFixupIfPossible()
                 // beautiful name root
@@ -156,6 +179,39 @@ struct lara: App {
                                              success ? 1 : 0, ds_is_ready() ? 1 : 0,
                                              ds_get_kernel_base(), ds_get_kernel_slide(),
                                              ds_get_our_proc(), ds_get_our_task()))
+                                if CommandLine.arguments.contains("-holdrc") {
+                                    if !success {
+                                        print("[holdrc] exploit failed")
+                                        fflush(stdout)
+                                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { exit(1) }
+                                        return
+                                    }
+                                    mgr.rcinit(process: "SpringBoard", migbypass: false) { rcok in
+                                        print("[holdrc] rcinit=\(rcok ? 1 : 0)")
+                                        fflush(stdout)
+                                        if rcok {
+                                            let pid = mgr.rccall(name: "getpid")
+                                            print("[holdrc] remote getpid=\(pid); holding for background/SIGKILL test")
+                                            fflush(stdout)
+                                        }
+                                    }
+                                    return
+                                }
+                                if CommandLine.arguments.contains("-holdtest") {
+                                    if !success {
+                                        print("[holdtest] exploit failed")
+                                        fflush(stdout)
+                                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { exit(1) }
+                                        return
+                                    }
+                                    DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
+                                        mgr.suspendForBackground {
+                                            print("[holdtest] suspended; carrier/RemoteCall closed; ready for SIGKILL test")
+                                            fflush(stdout)
+                                        }
+                                    }
+                                    return
+                                }
                                 if (CommandLine.arguments.contains("-rcprobe") || CommandLine.arguments.contains("-rctest") || CommandLine.arguments.contains("-rcdump2") || CommandLine.arguments.contains("-rcdump3")) && !success {
                                     print("[rcprobe] ds_run failed")
                                     fflush(stdout)
@@ -182,6 +238,82 @@ struct lara: App {
                                             if CommandLine.arguments.contains("-lifetesttweaks"), let proc = mgr.sbProc {
                                                 print("[lifetest] tweaks dock=\(set_dock_icon_count(proc, 5)) floating=\(enable_floating_dock(proc)) labels=\(hide_icon_labels(proc))")
                                                 fflush(stdout)
+                                            }
+                                            if CommandLine.arguments.contains("-lifetestpowercuff") {
+                                                DispatchQueue.global(qos: .userInitiated).async {
+                                                    let ok = "heavy".withCString { cy_powercuff_apply($0) }
+                                                    print("[lifetest] powercuff heavy=\(ok ? 1 : 0)")
+                                                    fflush(stdout)
+                                                    sleep(1)
+                                                    let off = "off".withCString { cy_powercuff_apply($0) }
+                                                    print("[lifetest] powercuff off=\(off ? 1 : 0)")
+                                                    fflush(stdout)
+                                                    DispatchQueue.main.async {
+                                                        mgr.teardownForLifecycle(reason: "lifetest-powercuff-done", reinitAfter: false, waitSeconds: 10)
+                                                        exit(0)
+                                                    }
+                                                }
+                                                return
+                                            }
+                                            if CommandLine.arguments.contains("-lifetestbgstat"), let proc = mgr.sbProc {
+                                                DispatchQueue.global(qos: .userInitiated).async {
+                                                    let p = Unmanaged.passUnretained(proc).toOpaque()
+                                                    let a = cy_statbar_apply(p, true, true, true, true, false)
+                                                    print("[lifetest] statbar apply=\(a ? 1 : 0)")
+                                                    fflush(stdout)
+                                                    sleep(1)
+                                                    DispatchQueue.main.async {
+                                                        mgr.suspendForBackground {
+                                                            print("[lifetest] bg suspend done rcready=\(mgr.rcready) sbProc=\(mgr.sbProc != nil)")
+                                                            fflush(stdout)
+                                                            mgr.handleSceneBecameActive()
+                                                            DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) {
+                                                                print("[lifetest] bg resume rcready=\(mgr.rcready) sbProc=\(mgr.sbProc != nil)")
+                                                                fflush(stdout)
+                                                                mgr.teardownForLifecycle(reason: "lifetest-bgstat-done", reinitAfter: false, waitSeconds: 10)
+                                                                exit(0)
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                                return
+                                            }
+                                            if CommandLine.arguments.contains("-lifetestgravity"), let proc = mgr.sbProc {
+                                                DispatchQueue.global(qos: .userInitiated).async {
+                                                    ch_remote_set_session(proc)
+                                                    let ok = ch_gravity_apply_ex(false, true, 1.0, 0.25, 0.1, 0.0, 0.0, 0.5)
+                                                    print("[lifetest] gravity apply=\(ok ? 1 : 0)")
+                                                    fflush(stdout)
+                                                    sleep(1)
+                                                    let stop = ch_gravity_stop()
+                                                    print("[lifetest] gravity stop=\(stop ? 1 : 0)")
+                                                    fflush(stdout)
+                                                    DispatchQueue.main.async {
+                                                        mgr.teardownForLifecycle(reason: "lifetest-gravity-done", reinitAfter: false, waitSeconds: 10)
+                                                        exit(0)
+                                                    }
+                                                }
+                                                return
+                                            }
+                                            if CommandLine.arguments.contains("-lifetestnsbar"), let proc = mgr.sbProc {
+                                                DispatchQueue.global(qos: .userInitiated).async {
+                                                    let p = Unmanaged.passUnretained(proc).toOpaque()
+                                                    let a = cy_nsbar_apply(p, 0)
+                                                    print("[lifetest] nsbar apply=\(a ? 1 : 0)")
+                                                    fflush(stdout)
+                                                    sleep(2)
+                                                    let b = cy_nsbar_apply(p, 0)
+                                                    print("[lifetest] nsbar update=\(b ? 1 : 0)")
+                                                    fflush(stdout)
+                                                    let c = cy_nsbar_stop(p)
+                                                    print("[lifetest] nsbar stop=\(c ? 1 : 0)")
+                                                    fflush(stdout)
+                                                    DispatchQueue.main.async {
+                                                        mgr.teardownForLifecycle(reason: "lifetest-nsbar-done", reinitAfter: false, waitSeconds: 10)
+                                                        exit(0)
+                                                    }
+                                                }
+                                                return
                                             }
                                             if CommandLine.arguments.contains("-lifetestrespring") {
                                                 DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) {
@@ -460,16 +592,21 @@ struct lara: App {
     private func handleScenePhase(_ phase: ScenePhase) {
         switch phase {
         case .inactive:
-            print("[lifecycle] scene inactive")
+            // App-switcher force-quit sends SIGKILL after .inactive without a
+            // .background or willTerminate callback.  Suspend RemoteCall and
+            // restore/close the kernel socket carrier here so process death
+            // cannot leave SpringBoard/kernel state wedged (#94).  The
+            // exploit context stays alive and foreground only resumes the
+            // carrier + RemoteCall (never a full ds_run re-init).
+            print("[lifecycle] scene inactive: suspending RemoteCall/carrier")
             fflush(stdout)
-            if !CommandLine.arguments.contains("-lifetest") && !CommandLine.arguments.contains("-sysinit") && !CommandLine.arguments.contains("-sigtermtest") { globallogger.stopcapture() }
             handlebg("inactive")
 
         case .background:
             print("[lifecycle] scene background")
             fflush(stdout)
-            if !CommandLine.arguments.contains("-lifetest") && !CommandLine.arguments.contains("-sysinit") && !CommandLine.arguments.contains("-sigtermtest") { globallogger.stopcapture() }
             handlebg("background")
+            if !CommandLine.arguments.contains("-lifetest") && !CommandLine.arguments.contains("-sysinit") && !CommandLine.arguments.contains("-sigtermtest") { globallogger.stopcapture() }
 
         case .active:
             print("[lifecycle] scene active")
@@ -486,17 +623,25 @@ struct lara: App {
     private func handlebg(_ reason: String) {
         print("[lifecycle] handlebg start reason=\(reason) dsrunning=\(mgr.dsrunning) dsready=\(mgr.dsready) rcready=\(mgr.rcready) inFlight=\(mgr.lifecycleTeardownInFlight)")
         fflush(stdout)
-        // Keep the exploit/RemoteCall state intact while suspended: tearing it
-        // down on every inactive/background transition and re-running ds_run on
-        // foreground left the app black/unresponsive on return. State is torn
-        // down only for an explicit respring or app termination.
-        // Park the socket carrier in an empty, kernel-consistent state so a
-        // suspension/SIGKILL cannot close a corrupted socket buffer (sbflush panic).
-        if !mgr.dsrunning {
-            ds_socket_idle()
+        // Keep the kernel exploit/KRW/socket carrier alive across background,
+        // but stop the SpringBoard RemoteCall session + status overlays before
+        // iOS suspends us.  This avoids a dead synthetic worker/exception port
+        // if the app is killed from the app switcher (#94).
+        var bgTask = UIBackgroundTaskIdentifier.invalid
+        bgTask = UIApplication.shared.beginBackgroundTask(
+            withName: "lara-lifecycle-suspend", expirationHandler: {
+                if bgTask != .invalid {
+                    UIApplication.shared.endBackgroundTask(bgTask)
+                    bgTask = .invalid
+                }
+            })
+        mgr.suspendForBackground {
+            if bgTask != .invalid {
+                UIApplication.shared.endBackgroundTask(bgTask)
+                bgTask = .invalid
+            }
         }
-        mgr.sceneIsActive = false
-        print("[lifecycle] handlebg returned (state kept)")
+        print("[lifecycle] handlebg returned")
         fflush(stdout)
     }
 

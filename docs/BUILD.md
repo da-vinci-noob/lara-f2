@@ -37,7 +37,7 @@ shasum -a 256 lara-f2.ipa > lara-f2.ipa.sha256
 
 ```bash
 APP=/tmp/lara_dd/Build/Products/Release-iphoneos/lara.app
-plutil -p "$APP/Info.plist" | grep -E 'CFBundleShortVersionString|CFBundleVersion'  # 1.0.22 / 23
+plutil -p "$APP/Info.plist" | grep -E 'CFBundleShortVersionString|CFBundleVersion'  # 1.0.32 / 33
 ls "$APP"/{en,zh-Hans,zh-Hant}.lproj/Localizable.strings
 plutil -lint "$APP"/{en,zh-Hans,zh-Hant}.lproj/Localizable.strings
 strings -a "$APP/lara" | grep -c 'Language Changed'    # 1
@@ -152,7 +152,7 @@ brew install ldid   # one-time
 # -> build/xcodebuild.log
 ```
 
-The fork `lara.ipa` (version `1.0.22`, build `23`) is built locally with this script; Xcode
+The fork `lara.ipa` (version `1.0.32`, build `33`) is built locally with this script; Xcode
 localization verification above also applies to the archived app.
 
 ## 9. Known build/runtime notes

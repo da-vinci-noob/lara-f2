@@ -93,24 +93,33 @@ func runTweakAudit() {
             return d.count > 0 && d.count <= fontData.count && d != fontData
         }
         if let alt, let altData = readData(alt) {
-            let ok = mgr.vfsoverwritefromlocalpath(target: fontPath, source: alt)
+            let sbxTry = mgr.lara_overwritefile(target: fontPath, data: altData, fallback_vfs: false)
+            let wr = sbxTry.ok ? sbxTry : mgr.lara_overwritefile(target: fontPath, data: altData)
             let targetNow = readData(fontPath) ?? Data()
             let swapped = targetNow.count >= altData.count &&
                 targetNow.prefix(altData.count) == altData.prefix(altData.count)
-            let restoreOk = mgr.vfsoverwritefromlocalpath(target: fontPath, source: {
-                let tmp = docs + "/audit_font_restore.ttf"
-                try? fontData.write(to: URL(fileURLWithPath: tmp))
-                return tmp
-            }())
-            try? fm.removeItem(atPath: docs + "/audit_font_restore.ttf")
+            let rr = mgr.lara_overwritefile(target: fontPath, data: fontData)
             let restored = readData(fontPath) == fontData
-            check("font_overwrite_change", ok && swapped && restoreOk && restored,
-                  "\(URL(fileURLWithPath: alt).lastPathComponent)=\(altData.count)/\(fontData.count)")
+            check("font_overwrite_change", wr.ok && swapped && rr.ok && restored,
+                  "\(URL(fileURLWithPath: alt).lastPathComponent)=\(altData.count)/\(fontData.count) sbx=\(sbxTry.message) wr=\(wr.message) rr=\(rr.message)")
         } else {
             check("font_overwrite_change", false, "no smaller alternate font found")
         }
     } else {
         check("font_overwrite_change", false, "missing \(fontPath)")
+    }
+    if let chalkURL = Bundle.main.url(forResource: "ChalkboardSE", withExtension: "ttf"),
+       let fontData = readData(fontPath) {
+        let result = FontOverwriteSafety.backupAndOverwrite(mgr: mgr, target: fontPath, sourceURL: chalkURL)
+        let chalkData = readData(chalkURL.path) ?? Data()
+        let after = readData(fontPath) ?? Data()
+        let swapped = after.count == chalkData.count && after == chalkData
+        let restoredResult = FontOverwriteSafety.restore(mgr: mgr, target: fontPath)
+        let restored = readData(fontPath) == fontData
+        check("font_overwrite_chalkboard", result.ok && swapped && restoredResult.ok && restored,
+              "\(result.message) | \(restoredResult.message)")
+    } else {
+        check("font_overwrite_chalkboard", false, "missing bundled ChalkboardSE.ttf")
     }
 
     // ---------------------------------------------------------------- SystemColor

@@ -2,12 +2,13 @@
   <img src="lara.png" alt="lara-f2" width="180">
   <h1>lara-f2</h1>
   <p><b>Profile-driven ANE F2 plane-ID kernel R/W customization toolbox.</b><br>
-  iOS 27.0 – 27.2.1 · 41 devices / 701 builds in the auto-offsets DB · data-only libkrw backend</p>
-  <p><b>Fork release v1.0.22-ios27 (23)</b> —
-    <a href="https://github.com/da-vinci-noob/lara-f2/releases/tag/v1.0.22-ios27"><code>lara.ipa</code></a> ·
-    <a href="https://github.com/Ping-2o/lara-f2/releases">Upstream releases</a> ·
-    <a href="https://github.com/Ping-2o/lara-f2/issues">Issues</a></p>
-  <p>
+  iOS 27.0 - 27.2.1</p>
+  <p><b>Fork release v1.0.32-ios27 (33)</b> — merged upstream v1.0.31.
+  <a href="https://github.com/da-vinci-noob/lara-f2/releases/tag/v1.0.32-ios27"><code>lara.ipa</code></a> ·
+  <a href="https://github.com/da-vinci-noob/lara-f2/releases">All forks</a> ·
+  <a href="https://github.com/Ping-2o/lara-f2/releases">Upstream releases</a> ·
+  <a href="https://github.com/Ping-2o/lara-f2/issues">Issues</a>
+  </p>
     <a href="#what-is-lara-f2">What is lara-f2</a> •
     <a href="#features">Features</a> •
     <a href="#supported-devices--ios">Supported devices</a> •
@@ -114,47 +115,13 @@ Deep dives:
 * Passcode Themes (import `.passthm`/`.zip`, gallery/repos), Card Overwrite, Font Overwrite
 * MobileGestalt editor, SystemColor Patcher, Show Hidden Icons, App Decrypt, JIT Enabler
 * 3 App Bypass, Unblacklist, VarClean, Custom Overwrite, OTA Updates, Screen Time, Extra Tools
- * DarkBoard (experimental, marked Broken/disabled)
-
-### Fork iOS 27 fixes (iPhone14,3 / 24A446)
-
-* **5-column dock** — `set_dock_icon_count` disables auto-fit, sets dock `gridSize` and
-  portrait columns, verifies `maximumIconCount`, and reads back the layout.
-* **Floating Dock toggle** — iOS 27 `SBFloatingDockController initWithWindowScene:
-  homeScreenContextProvider:applicationController:` invoked on SpringBoard's main thread via
-  `NSInvocation`. Button switches Enable/Disable; Disable dismisses and hides the floating
-  window, shows the stock dock, and restores original support IMPs stored as SpringBoard
-  associations.
-* **Icon Labels toggle** — `SBIconView allowsLabelArea` swizzle + recursive view walk;
-  button switches Hide/Show based on live state.
-* **Lifecycle** — background keeps exploit + RemoteCall state alive; socket carrier parks
-  in an empty kernel-consistent state on inactive/background and re-arms on foreground.
-  Explicit respring/termination still tear down; signal/atexit restore the carrier.
-* **RemoteCall concurrency** — `rc_term_session_call` serialized by mutex; RemoteView
-  serializes all RemoteCall work (state refresh, actions) on one serial queue and refreshes
-  label/dock state in one task. Opening RemoteCall Customizer no longer races concurrent
-  remote memory translations against the socket carrier or crashes SpringBoard.
-* **Tweak audit fixes** — SBX escape uses OS 27 Option A (issue/consume a real read-write
-  extension, patch only `ext+0x40/+0x48`), avoiding the sandbox `sfree on freed allocation`
-  kernel panic on exit. Grid App Switcher also sets `switcherStyle=2` on the live
-  `SBMainSwitcherControllerCoordinator.settings` so KVO rebuilds the grid. Status Bar Time
-  Format no longer over-releases autoreleased NSStrings and reads back `dateFormat`.
-  Upside-down skips the removed `_orientationMode` selector; Debug Overlay uses the iOS 27
-  main window scene and synchronous main-thread overlay creation; Performance HUD values
-  0/1/2/3/5/7/8/9/10 and Off all roundtrip. Liquid Glass restore writes GlobalPreferences
-  (not MobileGestalt); OTA/ScreenTime VFS writes verify immediately; Passcode discovers
-  newer TelephonyUI cache dirs; Unblacklist handles missing iOS 27 plists; SpringBoard
-  Customizer and dirtyZero version gates include iOS 27.
-* **Background/foreground rearm fix** — `krw_socket_install_queue` now reinstalls the fake
-  socket tail via the ANE write path before sending the queue; previously rearm left the
-  socket queue without the fake mbuf, so enabling Floating Dock after background/foreground
-  failed with `vmmapfindentry failed` and respringed SpringBoard.
-* **Font Overwrite** — import uses security-scoped file access, replaces an existing
-  imported font, and repo fonts honor the selected target style (standard/mono/italic)
-  instead of always writing `SFUI.ttf`.
-* Test flags: `-rctwice`, `-rctfloating`, `-rctfdoff`, `-rcthide`, `-rctshow`,
-  `-rctmethods`, `-rctonce`, `-rctparallel`, `-rctaftersbx`, `-rctall`, `-rctgrid`,
-  `-tweakstest`, `-rcttarget SpringBoard`.
+* DarkBoard (experimental, marked Broken/disabled)
+* **Fork v1.0.32 additions** — merged upstream v1.0.31 (profile/carrier/RemoteCall/PTOV/
+  Cyanide/Fluidity/Cylinder fixes) plus: bundled Chalkboard SE font (system-font-patched
+  TTF from Chalkboard SE Regular, auto-imported into Font Overwrite), Font Overwrite uses
+  upstream backup/verify/font-cache-flush, and Respring kills SpringBoard over RemoteCall
+  (fallback WebKit overlay) instead of the WebKit memory-pressure overlay that left apps
+  black after font changes. Test flags: `-tweakstest`, `-rctall`, `-rctgrid`, `-lifetest`.
 
 ### Localization (new in v1.0.17)
 
@@ -170,14 +137,11 @@ Deep dives:
 
 ---
 
-## Supported devices & iOS
+## Supported iOS
 
 | | |
 |---|---|
-| **Reference device** | iPhone 16e (`iPhone17,5`, arm64e, T8140) — iOS 27.0 RC `24A435` |
-| **Fork-verified device** | iPhone 13 Pro Max (`iPhone14,3`, A15, T8110) — iOS 27.0.1 `24A446`, cached signed profile `iPhone14,3-24A446` (`va_bits=39`, `slide_pin=4`) |
 | **Supported iOS** | **27.0 – 27.2.1** (including 27.0 beta 1 `24A5355q`, 27.0 `24A435`/`24A437`, 27.0.1 `24A446`, 27.2 `24B119`, 27.2.1 `24B156`, plus other 27.x builds covered by the DB) |
-| **Devices** | **41+ devices / 701+ builds** in the signed profile DB (iPhones and iPads, H11–H18 ANE families; 39-bit classic and 42-bit wide VA) |
 | **Profile source** | https://lara-f2.pages.dev/v1/profile/`<machine>`/`<build>`.json (Ed25519-signed, local cache) |
 | **Slide leak** | LZFSE `bvxn` trigger on 27.0–27.2.1; decmpfs ResourceFork (CVE-2026-132412) where available. 27.3+ has neither leak and needs a seeded/cached slide — not part of the supported range. |
 | **Primitive** | Data-only arbitrary 64-bit kernel read/write (writable kernel memory only) |
@@ -186,72 +150,6 @@ The exploit checks the signed profile for the exact `hw.machine` + `kern.osversi
 or incomplete builds fail closed with no offsets applied. New builds are added by generating
 and signing profiles in [ios-offsets-db](https://github.com/Ping-2o/ios-offsets-db) — no app
 update is required because profiles are fetched remotely.
-
----
-
-## Install
-
-**Fork release v1.0.22-ios27**: download `lara.ipa` from
-[GitHub Releases](https://github.com/da-vinci-noob/lara-f2/releases/tag/v1.0.22-ios27).
-
-```bash
-shasum -a 256 lara.ipa
-```
-
-The attached fork IPA is a locally built Release (`com.roooot.lara`, version `1.0.22 (23)`,
-unsigned, `ldid`-signed with `Config/lara.entitlements`). Re-sign it with your own team/bundle
-identifier (or build from source), then install with `devicectl`, AltStore, or TrollStore:
-
-```bash
-xcrun devicectl device install app --device <UDID> lara.app
-xcrun devicectl device process launch --device <UDID> <your.bundle.id>
-```
-
-Verify the SHA-256 before installing. On first launch, connect to the network once so the
-app can fetch and cache the signed profile for your exact device/build.
-
----
-
-## Build
-
-Requirements: macOS with Xcode and the iOS SDK; optional `ldid` for the upstream packaging
-script. The app target deploys to iOS 16.0+ and links `IOKit`.
-
-```bash
-# unsigned Release verification build
-xcodebuild -project lara.xcodeproj -scheme lara -configuration Release -sdk iphoneos \
-  -derivedDataPath /tmp/lara_dd build CODE_SIGNING_ALLOWED=NO
-
-# package IPA
-rm -rf /tmp/lara_pkg && mkdir -p /tmp/lara_pkg/Payload
-cp -R /tmp/lara_dd/Build/Products/Release-iphoneos/lara.app /tmp/lara_pkg/Payload/
-(cd /tmp/lara_pkg && zip -qry lara-f2.ipa Payload)
-shasum -a 256 lara-f2.ipa > lara-f2.ipa.sha256
-```
-
-Localization and marker verification on the built app:
-
-```bash
-APP=/tmp/lara_dd/Build/Products/Release-iphoneos/lara.app
-plutil -p "$APP/Info.plist" | grep -E 'CFBundleShortVersionString|CFBundleVersion'
-plutil -lint "$APP/zh-Hans.lproj/Localizable.strings" "$APP/zh-Hant.lproj/Localizable.strings"
-strings -a "$APP/lara" | grep -c 'Language Changed'    # marker present
-strings -a "$APP/lara" | grep -c 'PROFILE SELECTED'    # marker present
-```
-
-See [docs/BUILD.md](docs/BUILD.md) for signed device builds, CLI test modes (`-primtest`,
-`-captest`, `-rcdump3`, `-profiletest`, `-profilenet`, `-lifetest`, `-sysinit`, `-doubleinit`)
-and the device safety checklist. `ipabuild.sh` and `scripts/build_ipa.sh` are retained for
-provenance.
-
-Fork IPA build (local script, no CI trigger):
-
-```bash
-brew install ldid   # one-time
-./scripts/build_ipa.sh
-# -> build/lara.ipa (version 1.0.22 build 23, ldid-signed with Config/lara.entitlements)
-# -> build/xcodebuild.log
-```
 
 ---
 
@@ -282,43 +180,6 @@ scripts/, lara.xcodeproj        build files
 
 ---
 
-## Fork verification (iPhone14,3 / 24A446)
-
-All validated on iPhone 13 Pro Max (`iPhone14,3`), iOS 27.0.1 `24A446`, xnu
-`13432.2.10~2/RELEASE_ARM64_T8110`:
-
-- Profile: cached signed `iPhone14,3-24A446.signed.v4.json` (`va_bits=39 slide_pin=4`);
-  `ds_run` and libkrw selftest PASS.
-- Dock: `gridSize 0x10004 -> 0x10005 (readback 0x10005)`, `portraitColumns -> 5`,
-  `maximumIconCount=5`; screenshot shows the expanded 5-slot dock.
-- Floating Dock: enable presents the floating dock capsule; disable dismisses/hides the
-  floating window, shows the stock dock, and restores original support IMPs via SpringBoard
-  associations (`floating dock support restored`), `fd_enabled_end=0`; screenshots confirm
-  both states.
-- Icon Labels: hide sets `allowsLabelArea -> NO`, `hide_icon_labels=24`; show restores the
-  original implementation (`allowsLabelArea restored`), `show_icon_labels=24`,
-  `labels_hidden=0`; UI button switches Hide/Show.
-- Lifecycle: `handlebg` keeps state and parks the carrier (`SOCKET_CARRIER IDLE`), foreground
-  re-arms it (`SOCKET_CARRIER REARM`); SIGKILL while backgrounded exits cleanly with no new
-  `sbflush` panic. `atexit` + signal cleanup restored for normal exits.
-- RemoteCall concurrency: `-rctparallel` (two pthreads × 20 calls) gives
-  `parallel labels_ok=20 dock_ok=20`; no new SpringBoard crash after serialization.
-  RemoteView now uses one serial queue and one combined refresh task, so the first remote
-  memory translations after SBX cannot race the socket carrier.
-- Upstream sync: merged `Ping-2o/lara-f2` through `v1.0.17` (Chinese localization + language
-  picker, v1.0.17 README/docs refresh); fork release `1.0.22` build `23`.
-- Tweak audit (`-tweakstest`): 27 PASS / 2 conditional. RemoteCall suite (`-rctall`):
-  carrier `IDLE` → `REARM` PASS, then status
-  bar format roundtrip, grid 4x6→5x5→4x6, upside-down, floating dock on/off, grid app
-  switcher (app cards confirmed visually after live-settings fix), debug overlay, HUD
-  0/1/2/3/5/7/8/9/10+off, dock 5 columns, hide/show labels all PASS. The two conditional
-  audit items: 3 App Bypass succeeds on `lara.app` (Demo.app xattr returned EPERM);
-  JIT Enabler requires a running get-task-allow target and returned EPERM on self test.
-- Font Overwrite: real font swap PASS — `SFUIMono.ttf` 218,820 B into `SFUI.ttf`
-  7,872,452 B, readback prefix matched, original restored byte-exact.
-
----
-
 ## Credits & licenses
 
 * **lara-f2 fork** — **Ping-2o** (fork maintainer): profile-only remote offsets, libkrw F2
@@ -334,6 +195,32 @@ All validated on iPhone 13 Pro Max (`iPhone14,3`), iOS 27.0.1 `24A446`, xnu
 * **Terminus / Revealer team** — the compiler-clone transport and profile field semantics
   adapted from Terminus; the derived code is under **GPL-3.0** (see
   [`lara/kexploit/LICENSE_Terminus.txt`](lara/kexploit/LICENSE_Terminus.txt)).
+  Terminus credits: 0xjohnny (ANE exploit), ecc521 (freed-page KASLR resolver), forcequit
+  (RemoteCall), htrowii (ANE research), weezerOSINT/Zword (tooling), Alfie CG
+  (`libgrabkernel2`), opa334 (ChOma/XPF/Dopamine), wh1te4ever, Siguza (libkrw).
+* **Cyanide** — feature/tweak logic and UI ports adapted from
+  [kolbicz/Cyanide](https://github.com/kolbicz/Cyanide) (AGPL-3.0), with upstream credits
+  opa334 (ChOma/XPF), wh1te4ever, rooootdev/lara, kolbicz, d1y/cyanide-ios, hxhlb
+  (iPad Dock), tomt000 (Dynamic Stage inspiration), rpetrich (Powercuff), Julio Verne
+  (Gravity), leminlimez (Nugget), and the Cyanide README credit list. License copies:
+  `lara/classes/cyanide_{status,home,tools}/LICENSE_Cyanide_*_AGPL-3.0.txt`.
+* **Fluidity** — animation-speed tweak logic and UI adapted from
+  [RomashkaTea/Fluidity](https://github.com/RomashkaTea/Fluidity) (GPL-3.0), based on
+  Terminus credits above. License copy: `lara/classes/fluidity/LICENSE_Fluidity_GPL-3.0.txt`;
+  notice: `lara/classes/fluidity/NOTICE_Fluidity.txt`. AGPL-3.0 and GPL-3.0 are compatible
+  under AGPL-3.0 section 13.
+* **Cylinder-Reborn / Cylinder** — feature/tweak logic, bundled Lua effect scripts and UI
+  adapted from [ryannair05/Cylinder-Reborn](https://github.com/ryannair05/Cylinder-Reborn)
+  (MIT), originally Cylinder by Reed Weichler (rweichler, MIT). Credits: Ryan Nair
+  (ryannair05, Cylinder-Reborn maintainer), Reed Weichler (rweichler, original Cylinder),
+  bundled script contributors Beta382, JGTweaks, KnifeOfPi, Qaanol, ViktorX11, cylgom,
+  gertab, r_idn, supermamon (plus contributors whose scripts are in
+  `CylinderBundledScripts.json`). Embedded Lua 5.5.1 is Copyright (c) 1994-2026 Lua.org,
+  PUC-Rio (MIT). License copies: `lara/classes/cylinder/LICENSE_Cylinder_MIT.txt`,
+  `LICENSE_Lua_MIT.txt`; notice: `lara/classes/cylinder/NOTICE_Cylinder.txt`.
+  Documented limitation: live SpringBoard per-frame Lua animation is not applied via the
+  current RemoteCall-only primitives; the in-app Lua preview, catalog, prefs and
+  SpringBoard hook-point probe/visibility hook work.
 * **libkrw** — libkrw-style kernel R/W API conventions.
 * **CVE-2026-132412** — public decmpfs uninitialized-page leak writeup
   (<https://willenborg.dev/blog/missed-a-spot/>), used as a KASLR slide oracle where the
@@ -346,8 +233,57 @@ All validated on iPhone 13 Pro Max (`iPhone14,3`), iOS 27.0.1 `24A446`, xnu
 
 **Licenses:** lara-f2 is distributed under the **GNU Affero General Public License v3.0**
 (see [LICENSE](LICENSE)). The Terminus-derived compiler-clone transport is **GPL-3.0**
-(`lara/kexploit/LICENSE_Terminus.txt`). Third-party components retain their licenses under
+(`lara/kexploit/LICENSE_Terminus.txt`). The Cyanide ports are **AGPL-3.0** (license copies in
+`lara/classes/cyanide_*/`), the Fluidity port is **GPL-3.0**
+(`lara/classes/fluidity/LICENSE_Fluidity_GPL-3.0.txt`), and the Cylinder-Reborn/Cylinder
+port plus embedded Lua 5.5.1 are **MIT** (`lara/classes/cylinder/LICENSE_Cylinder_MIT.txt`,
+`LICENSE_Lua_MIT.txt`, `NOTICE_Cylinder.txt`); see `PORT_NOTES.md` for attribution.
+Third-party components retain their licenses under
 `lara/licenses/`: ChOma (MIT), XPF (MIT), `libgrabkernel2` (MIT), RootHideManagerApp (MIT).
+
+---
+
+## Known issues & limitations (v1.0.30)
+
+- **Background/foreground freeze (issues #45, #43, #55, #80, #94).** v1.0.30 no longer tears
+  down the kernel exploit, socket carrier or SpringBoard RemoteCall worker when lara is
+  backgrounded, and no longer reruns `ds_run()` on every foreground transition. Backgrounding
+  now only waits for in-flight Cyanide RemoteCall ticks to finish and quiesces new ticks; the
+  same session resumes on foreground. `RemoteCall` also restores the target task state even
+  if `procbypid` transiently fails. Retest on affected devices is still required; if a
+  session still wedges, reboot before starting a new session.
+- **Cylinder live animation.** The Cylinder-Reborn port ships the embedded Lua 5.5.1 runtime,
+  all 62 bundled effects, catalog/prefs/formulas/script viewer and in-app Lua preview. Live
+  SpringBoard per-frame Lua animation is not applied via current RemoteCall-only primitives;
+  the SpringBoard screen probes hook points and installs only the supporting visibility hook,
+  with no fake success.
+- **Slide pin / ANE carrier failures (issues #35, #56, #60, #66, #75, #76, #87, #91).**
+  v1.0.29 ships native per-subtype F2 carrier templates for subtype 5 (h14), 6 (h15, fixed
+  symbol grouping), 7 (h16), 9 (h17) and 10/11 (h18) with per-family fallback and always-on
+  clone diagnostics. Slide-pin timeout now proposes low-hit partial-mask candidates and
+  relies on kernel Mach-O calibration to verify/fail closed; wide-VA stack-frame chain
+  detection normalizes PAC/tag pointers. Subtype 1 (A12X/H11) and 3 (A12/H12) have no native
+  compiler template here and use fallback attempts; hardware retest is required. M2/M4 iPad
+  panics (#52/#54) now use native h14/h16 templates plus the wide-VA tag-mode fix, still
+  pending iPad retest.
+- **RemoteCall init on A14/A15/M2 (issues #51, #67, #74, #92).** v1.0.29 removes the invalid
+  iOS 27 `0x1f0` state read and the kstack requirement (iOS 27 only populates
+  `machine.kstackptr` for the on-CPU thread), selecting the active thread or the first
+  task-owned thread instead. 24A435 `-lifetest` passed (exploit, calibration, RemoteCall
+  init/getpid, teardown); A14/A15/M2 retests pending.
+- **iPhone Duo / iPhone19,4 (issue #38).** The attached #38 log is from a Terminus-demo
+  build (`[terminus]` backend + Duo exact-build error string), not lara-f2. lara now has a
+  native h18 template for subtype 10/11 and the RemoteCall selection fix; retest with a
+  lara-f2 build/log.
+- **h13/subtype 4 status.** iPhone13,2/24A446 is confirmed working on v1.0.20+. Native h13
+  templates remain selected for subtype 4 with fallback; 24A5355q/other A14 builds need
+  retest with the new clone diagnostics.
+- **Missing profiles / unsupported builds.** Profiles are signed per exact machine + build;
+  unsupported combinations fail closed with no profile. Coverage requests are handled by CI.
+- **Liquid Glass persistence (issue #63).** v1.0.25 fix retained; retest pending on
+  reporter's iPhone13,1/24A446.
+- **Tweaks/UI issues** (dirtyZero submenus, font/JIT panics) are separate from the core
+  exploit and may still be broken.
 
 ---
 
