@@ -3,8 +3,8 @@
   <h1>lara-f2</h1>
   <p><b>Profile-driven ANE F2 plane-ID kernel R/W customization toolbox.</b><br>
   iOS 27.0 – 27.2.1 · 41 devices / 701 builds in the auto-offsets DB · data-only libkrw backend</p>
-  <p><b>Fork release v1.0.19-ios27 (20)</b> —
-    <a href="https://github.com/da-vinci-noob/lara-f2/releases/tag/v1.0.19-ios27"><code>lara.ipa</code></a> ·
+  <p><b>Fork release v1.0.20-ios27 (21)</b> —
+    <a href="https://github.com/da-vinci-noob/lara-f2/releases/tag/v1.0.20-ios27"><code>lara.ipa</code></a> ·
     <a href="https://github.com/Ping-2o/lara-f2/releases">Upstream releases</a> ·
     <a href="https://github.com/Ping-2o/lara-f2/issues">Issues</a></p>
   <p>
@@ -130,10 +130,12 @@ Deep dives:
 * **Lifecycle** — background keeps exploit + RemoteCall state alive; socket carrier parks
   in an empty kernel-consistent state on inactive/background and re-arms on foreground.
   Explicit respring/termination still tear down; signal/atexit restore the carrier.
-* **RemoteCall concurrency** — `rc_term_session_call` serialized by mutex; opening RemoteCall
-  Customizer no longer crashes SpringBoard by racing two refresh tasks.
+* **RemoteCall concurrency** — `rc_term_session_call` serialized by mutex; RemoteView
+  serializes all RemoteCall work (state refresh, actions) on one serial queue and refreshes
+  label/dock state in one task. Opening RemoteCall Customizer no longer races concurrent
+  remote memory translations against the socket carrier or crashes SpringBoard.
 * Test flags: `-rctwice`, `-rctfloating`, `-rctfdoff`, `-rcthide`, `-rctshow`,
-  `-rctmethods`, `-rctonce`, `-rctparallel`, `-rcttarget SpringBoard`.
+  `-rctmethods`, `-rctonce`, `-rctparallel`, `-rctaftersbx`, `-rcttarget SpringBoard`.
 
 ### Localization (new in v1.0.17)
 
@@ -170,14 +172,14 @@ update is required because profiles are fetched remotely.
 
 ## Install
 
-**Fork release v1.0.19-ios27**: download `lara.ipa` from
-[GitHub Releases](https://github.com/da-vinci-noob/lara-f2/releases/tag/v1.0.19-ios27).
+**Fork release v1.0.20-ios27**: download `lara.ipa` from
+[GitHub Releases](https://github.com/da-vinci-noob/lara-f2/releases/tag/v1.0.20-ios27).
 
 ```bash
 shasum -a 256 lara.ipa
 ```
 
-The attached fork IPA is a locally built Release (`com.roooot.lara`, version `1.0.19 (20)`,
+The attached fork IPA is a locally built Release (`com.roooot.lara`, version `1.0.20 (21)`,
 unsigned, `ldid`-signed with `Config/lara.entitlements`). Re-sign it with your own team/bundle
 identifier (or build from source), then install with `devicectl`, AltStore, or TrollStore:
 
@@ -228,7 +230,7 @@ Fork IPA build (local script, no CI trigger):
 ```bash
 brew install ldid   # one-time
 ./scripts/build_ipa.sh
-# -> build/lara.ipa (version 1.0.19 build 20, ldid-signed with Config/lara.entitlements)
+# -> build/lara.ipa (version 1.0.20 build 21, ldid-signed with Config/lara.entitlements)
 # -> build/xcodebuild.log
 ```
 
@@ -282,8 +284,10 @@ All validated on iPhone 13 Pro Max (`iPhone14,3`), iOS 27.0.1 `24A446`, xnu
   `sbflush` panic. `atexit` + signal cleanup restored for normal exits.
 - RemoteCall concurrency: `-rctparallel` (two pthreads × 20 calls) gives
   `parallel labels_ok=20 dock_ok=20`; no new SpringBoard crash after serialization.
+  RemoteView now uses one serial queue and one combined refresh task, so the first remote
+  memory translations after SBX cannot race the socket carrier.
 - Upstream sync: merged `Ping-2o/lara-f2` through `v1.0.17` (Chinese localization + language
-  picker, v1.0.17 README/docs refresh); fork release `1.0.19` build `20`.
+  picker, v1.0.17 README/docs refresh); fork release `1.0.20` build `21`.
 
 ---
 

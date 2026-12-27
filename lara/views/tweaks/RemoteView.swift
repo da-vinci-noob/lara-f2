@@ -9,6 +9,7 @@ import SwiftUI
 import Darwin
 
 struct RemoteView: View {
+    private static let rcQueue = DispatchQueue(label: "lara.remoteview.rc")
     @ObservedObject var mgr: laramgr
     @State private var statusBarTimeFormat: String = "HH:mm"
     @State private var running: Bool = false
@@ -62,7 +63,7 @@ struct RemoteView: View {
                         let hidden = hide_icon_labels(mgr.sbProc)
                         return "hide_icon_labels() -> \(hidden)"
                     } onComplete: { _ in
-                        refreshLabelState()
+                        refreshRemoteState()
                     }
                 } label: {
                     Text(labelsHidden ? "Show Icon Labels" : "Hide Icon Labels")
@@ -155,7 +156,7 @@ struct RemoteView: View {
                             : (disable ? "disable_floating_dock() -> failed (\(result))"
                                        : "enable_floating_dock() -> failed (\(result))")
                     } onComplete: { _ in
-                        refreshFloatingDockState()
+                        refreshRemoteState()
                     }
                 } label: {
                     Text(floatingDockOn ? "Disable Floating Dock" : "Enable Floating Dock")
@@ -538,14 +539,10 @@ struct RemoteView: View {
         }
         .navigationTitle(Text("Tweaks"))
         .onAppear {
-            refreshLabelState()
-            refreshFloatingDockState()
+            refreshRemoteState()
         }
         .onChange(of: mgr.rcready) { ready in
-            if ready {
-                refreshLabelState()
-                refreshFloatingDockState()
-            }
+            if ready { refreshRemoteState() }
         }
         .onDisappear {
             if freakyrunning, let proc = mgr.sbProc {
@@ -554,23 +551,13 @@ struct RemoteView: View {
         }
     }
 
-    private func refreshLabelState() {
+    private func refreshRemoteState() {
         guard mgr.rcready, let proc = mgr.sbProc else { return }
-        DispatchQueue.global(qos: .userInitiated).async {
+        RemoteView.rcQueue.async {
             let hidden = icon_labels_hidden(proc)
-            if hidden >= 0 {
-                DispatchQueue.main.async {
-                    self.labelsHidden = (hidden == 1)
-                }
-            }
-        }
-    }
-
-    private func refreshFloatingDockState() {
-        guard mgr.rcready, let proc = mgr.sbProc else { return }
-        DispatchQueue.global(qos: .userInitiated).async {
             let on = floating_dock_enabled(proc)
             DispatchQueue.main.async {
+                if hidden >= 0 { self.labelsHidden = (hidden == 1) }
                 self.floatingDockOn = (on == 1)
             }
         }
@@ -581,7 +568,7 @@ struct RemoteView: View {
         running = true
         mgr.logmsg("(rc) \(name)...")
 
-        DispatchQueue.global(qos: .userInitiated).async {
+        RemoteView.rcQueue.async {
             let result = work()
             DispatchQueue.main.async {
                 self.mgr.logmsg("(rc) \(result)")
