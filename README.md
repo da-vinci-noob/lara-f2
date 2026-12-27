@@ -750,6 +750,7 @@ All on the 24A435 device (`iPhone17,5`); panics are counted from `systemCrashLog
 - Hide Icon Labels: `Initial hidden labels: 24`; `allowsLabelArea` swizzled NO; `hide_icon_labels=24`, `labels_hidden=1`.
 - Show Icon Labels: restores original `allowsLabelArea`; `Visible labels: 24`, `show_icon_labels=24`, `labels_hidden=0`; UI button switches between Hide/Show.
 - End-to-end: `[rctwice] result=0`, SpringBoard pid 37 alive, `[libkrw] SOCKET_CARRIER DEINIT PASS`.
+- Background/foreground: exploit + RemoteCall stay alive across background (`handlebg` keeps state; no auto-reinit); resumed app shows `dsready=true rcready=true` without black screen. Respring/termination still tear down; signal handler and atexit no longer perform ANE R/W during termination.
 
 | Run | Slide | Result |
 |---|---|---|

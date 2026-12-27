@@ -173,12 +173,19 @@ struct lara: App {
                                                 print("[lifetest] remote getpid=\(pid)")
                                             }
                                             fflush(stdout)
+                                            if CommandLine.arguments.contains("-lifetesttweaks"), let proc = mgr.sbProc {
+                                                print("[lifetest] tweaks dock=\(set_dock_icon_count(proc, 5)) floating=\(enable_floating_dock(proc)) labels=\(hide_icon_labels(proc))")
+                                                fflush(stdout)
+                                            }
                                             if CommandLine.arguments.contains("-lifetestrespring") {
                                                 DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) {
                                                     print("[lifetest] triggering respring")
                                                     fflush(stdout)
                                                     mgr.respring()
                                                 }
+                                            } else if CommandLine.arguments.contains("-lifeteststay") {
+                                                print("[lifetest] staying alive")
+                                                fflush(stdout)
                                             } else {
                                                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
                                                     print("[lifetest] teardown+exit")
@@ -397,12 +404,12 @@ struct lara: App {
     private func handlebg(_ reason: String) {
         print("[lifecycle] handlebg start reason=\(reason) dsrunning=\(mgr.dsrunning) dsready=\(mgr.dsready) rcready=\(mgr.rcready) inFlight=\(mgr.lifecycleTeardownInFlight)")
         fflush(stdout)
+        // Keep the exploit/RemoteCall state intact while suspended: tearing it
+        // down on every inactive/background transition and re-running ds_run on
+        // foreground left the app black/unresponsive on return. State is torn
+        // down only for an explicit respring or app termination.
         mgr.sceneIsActive = false
-        // Perform cleanup synchronously (bounded by the semaphore timeout in
-        // laramgr) so the socket carrier and RemoteCall exception state are
-        // torn down before iOS suspends the process.
-        mgr.teardownForLifecycle(reason: reason)
-        print("[lifecycle] handlebg returned")
+        print("[lifecycle] handlebg returned (state kept)")
         fflush(stdout)
     }
 

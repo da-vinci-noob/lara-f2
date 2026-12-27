@@ -66,6 +66,7 @@ struct RemoteView: View {
                 } label: {
                     Text(labelsHidden ? "Show Icon Labels" : "Hide Icon Labels")
                 }
+                .disabled(!mgr.rcready)
             } header: {
                 Text("SpringBoard")
             }
