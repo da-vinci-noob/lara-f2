@@ -747,7 +747,8 @@ All on the 24A435 device (`iPhone17,5`); panics are counted from `systemCrashLog
 - RemoteCall: init on SpringBoard pid 37 PASS; remote `getpid=37`; two sequential sessions PASS.
 - Dock: `gridSize 0x10004 -> 0x10005 (readback 0x10005)`, `portraitColumns -> 5`, `maximumIconCount=5`, `set_dock_icon_count=0`; screenshot shows the expanded 5-slot dock.
 - Floating Dock: controller created via main-thread `NSInvocation`, `presented=1`, `floatingDockWindow` non-NULL, stock dock container `hidden=1`, `enable_floating_dock=0`.
-- Hide Icon Labels: `Initial hidden labels: 24`; `allowsLabelArea` and `setAllowsLabelArea:` swizzled; `hide_icon_labels=24`.
+- Hide Icon Labels: `Initial hidden labels: 24`; `allowsLabelArea` swizzled NO; `hide_icon_labels=24`, `labels_hidden=1`.
+- Show Icon Labels: restores original `allowsLabelArea`; `Visible labels: 24`, `show_icon_labels=24`, `labels_hidden=0`; UI button switches between Hide/Show.
 - End-to-end: `[rctwice] result=0`, SpringBoard pid 37 alive, `[libkrw] SOCKET_CARRIER DEINIT PASS`.
 
 | Run | Slide | Result |
