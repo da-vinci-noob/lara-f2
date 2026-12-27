@@ -77,3 +77,9 @@ app was killed while the socket-carrier KRW was active, the kernel could also pa
   across separate lara launches); screenshots confirm enabled capsule vs stock dock.
 - Final device state: iOS 27.0.1 (24A446), booted/unlocked; no new kernel panic after the
   lifecycle fixes (latest panic remains `panic-full-2026-12-27-115128`).
+- RemoteCall Customizer respring: SpringBoard crash logs at 12:19–12:21 were
+  `EXC_CRASH SIGABRT` in `libobjc getClassFromNamedClassTable` with fake LR `0x401`.
+  Opening `RemoteView` ran `icon_labels_hidden` and `floating_dock_enabled` on two
+  concurrent global-queue tasks against RemoteCall's single synthetic target thread.
+  `rc_term_session_call` is now serialized with a mutex; `-rctparallel` (two pthreads ×
+  20 calls each) completed `labels_ok=20 dock_ok=20` with no new SpringBoard crash.
