@@ -83,14 +83,34 @@ func runTweakAudit() {
     // ---------------------------------------------------------------- font overwrite path
     let fontPath = laramgr.fontpath
     if let fontData = readData(fontPath) {
-        let fontSrc = docs + "/audit_font.ttf"
-        try? fontData.write(to: URL(fileURLWithPath: fontSrc))
-        let ok = mgr.vfsoverwritefromlocalpath(target: fontPath, source: fontSrc)
-        let after = readData(fontPath)
-        check("font_overwrite_roundtrip", ok && after == fontData, "bytes=\(fontData.count)")
-        try? fm.removeItem(atPath: fontSrc)
+        let candidates = [
+            "/System/Library/Fonts/Core/SFUIMono.ttf",
+            "/System/Library/Fonts/Core/SFUIItalic.ttf",
+            "/System/Library/Fonts/Core/Helvetica.ttc",
+        ]
+        let alt = candidates.first { p in
+            guard let d = readData(p) else { return false }
+            return d.count > 0 && d.count <= fontData.count && d != fontData
+        }
+        if let alt, let altData = readData(alt) {
+            let ok = mgr.vfsoverwritefromlocalpath(target: fontPath, source: alt)
+            let targetNow = readData(fontPath) ?? Data()
+            let swapped = targetNow.count >= altData.count &&
+                targetNow.prefix(altData.count) == altData.prefix(altData.count)
+            let restoreOk = mgr.vfsoverwritefromlocalpath(target: fontPath, source: {
+                let tmp = docs + "/audit_font_restore.ttf"
+                try? fontData.write(to: URL(fileURLWithPath: tmp))
+                return tmp
+            }())
+            try? fm.removeItem(atPath: docs + "/audit_font_restore.ttf")
+            let restored = readData(fontPath) == fontData
+            check("font_overwrite_change", ok && swapped && restoreOk && restored,
+                  "\(URL(fileURLWithPath: alt).lastPathComponent)=\(altData.count)/\(fontData.count)")
+        } else {
+            check("font_overwrite_change", false, "no smaller alternate font found")
+        }
     } else {
-        check("font_overwrite_roundtrip", false, "missing \(fontPath)")
+        check("font_overwrite_change", false, "missing \(fontPath)")
     }
 
     // ---------------------------------------------------------------- SystemColor

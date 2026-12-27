@@ -55,7 +55,8 @@ struct FontPicker: View {
                     Section {
                         if let repodata = repo.data {
                             ForEach(repodata.fonts) { font in
-                                repofontrow(mgr: mgr, repo: repodata, font: font, repostore: repostore)
+                                repofontrow(mgr: mgr, repo: repodata, font: font, repostore: repostore,
+                                            targetPath: selectedTarget.path)
                             }
                         } else {
                             HStack {
@@ -168,10 +169,13 @@ struct FontPicker: View {
         try? fm.createDirectory(at: dir, withIntermediateDirectories: true)
         let dest = dir.appendingPathComponent(url.lastPathComponent)
 
+        let scoped = url.startAccessingSecurityScopedResource()
+        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
         do {
-            if !fm.fileExists(atPath: dest.path) {
-                try fm.copyItem(at: url, to: dest)
+            if fm.fileExists(atPath: dest.path) {
+                try? fm.removeItem(atPath: dest.path)
             }
+            try fm.copyItem(at: url, to: dest)
 
             let name = url.deletingPathExtension().lastPathComponent
             let font = importedfont(name: name, path: dest.path)
@@ -302,6 +306,7 @@ struct repofontrow: View {
     let repo: fontrepodata
     let font: fontrepofont
     @ObservedObject var repostore: fontrepostore
+    let targetPath: String
 
     var body: some View {
         let localurl = localfonturl(repo: repo, font: font)
@@ -310,7 +315,7 @@ struct repofontrow: View {
         Button {
             if iddownloaded, let localurl {
                 let success = mgr.vfsoverwritefromlocalpath(
-                    target: laramgr.fontpath,
+                    target: targetPath,
                     source: localurl.path
                 )
                 success ? mgr.logmsg("font changed to \(font.name)") : mgr.logmsg("failed to change font")
