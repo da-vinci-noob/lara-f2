@@ -4,7 +4,7 @@
   <p><b>lara customization toolbox, ported to our ANE F2 plane-ID kernel R/W exploit.</b><br>
   iPhone 16e (<code>iPhone17,5</code>) · iOS 27.0 RC <code>24A435</code> · iPhone 13 Pro Max (<code>iPhone14,3</code>) · iOS 27.0.1 <code>24A446</code><br>
   libkrw F2 backend · data-only post-exploit SBX/VFS · SpringBoard RemoteCall tweaks</p>
-  <p><b>Release v1.0.15-ios27</b> — fork IPA: <a href="https://github.com/da-vinci-noob/lara-f2/releases/tag/v1.0.15-ios27"><code>lara.ipa</code></a></p>
+  <p><b>Release v1.0.17-ios27</b> — fork IPA: <a href="https://github.com/da-vinci-noob/lara-f2/releases/tag/v1.0.17-ios27"><code>lara.ipa</code></a></p>
   <p>
     <a href="#exploitation">Exploitation</a> •
     <a href="#post-exploit-sbxvfs">Post-exploit SBX/VFS</a> •
@@ -755,7 +755,7 @@ All on the 24A435 device (`iPhone17,5`); panics are counted from `systemCrashLog
 - Show Icon Labels: restores original `allowsLabelArea`; `Visible labels: 24`, `show_icon_labels=24`, `labels_hidden=0`; UI button switches between Hide/Show.
 - End-to-end: `[rctwice] result=0`, SpringBoard alive, `[libkrw] SOCKET_CARRIER DEINIT PASS`.
 - Background/foreground + socket idle: `handlebg` keeps state and parks the carrier (`SOCKET_CARRIER IDLE`), foreground re-arms it (`SOCKET_CARRIER REARM`); SIGKILL while backgrounded exits cleanly with no new `sbflush` panic; `atexit` + signal cleanup restored for normal exits.
-- Upstream sync: merged `Ping-2o/lara-f2` main through `v1.0.14` (park/harvest slide pin, low-nibble MTE tags, direct rootvnode, sequential sysinit, signal cleanup, signed-profile scratch cell for carrier/selftest, wide-VA fixes, idempotent `sbx_escape`, H12/A13 model load). Fork version `1.0.15` build `16`.
+- Upstream sync: merged `Ping-2o/lara-f2` main through `v1.0.16` (park/harvest slide pin, low-nibble MTE tags, direct rootvnode, sequential sysinit, signal cleanup, signed-profile scratch cell for carrier/selftest, wide-VA fixes, idempotent `sbx_escape`, H12/A13 model load, generalized H11/A14 compiler-clone load, arch-specific clone carrier filename / legacy-first MPS dialect for H13/subtype 4). Fork version `1.0.17` build `18`.
 
 | Run | Slide | Result |
 |---|---|---|
