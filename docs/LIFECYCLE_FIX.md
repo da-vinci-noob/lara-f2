@@ -1,7 +1,8 @@
 # Lifecycle / hang / black-screen fix
 
 > **AI-generated security research.** Owner device + Apple shipped firmware; coordinated
-> disclosure. Target: iPhone 16e (`iPhone17,5`), iOS 27.0 RC `24A435`.
+> disclosure. Targets: iPhone 16e (`iPhone17,5`), iOS 27.0 RC `24A435` and iPhone 13 Pro Max
+> (`iPhone14,3`), iOS 27.0.1 `24A446`.
 
 ## Symptoms
 
@@ -38,17 +39,21 @@ app was killed while the socket-carrier KRW was active, the kernel could also pa
 - `laramgr.respring()` now tears down KRW/RemoteCall first, shows the one-shot overlay,
   and auto-clears it after 2 s (also cleared on foreground). `respringview` loads the
   respring HTML only once via a Coordinator.
-- `laramgr.teardownForLifecycle(reason:)` runs on `scenePhase` `.inactive`/`.background`
-  and `UIApplication.willTerminateNotification`:
-  1. sets UI state unavailable (`dsready=false`, `rcready=false`, VFS/SBX false);
-  2. destroys `RemoteCall` (`sbProc` and lazy `ytProc`) on a serial cleanup queue;
-  3. calls `ds_fini()` → `krw_fini()` → `SOCKET_CARRIER DEINIT` (restores socket queue,
-     closes fds, unmaps locked 16 KiB page, unloads ANE models);
-  4. waits (bounded 3 s semaphore) so teardown completes before suspension.
-- On foreground (`handleSceneBecameActive`) lara clears the respring overlay and, if it
-  was ready before backgrounding, re-runs `mgr.run()` (slide/cache validation via
-  `SLIDE_CACHE HIT/VERIFIED`, carrier re-init) and then re-initializes RemoteCall on the
-  current SpringBoard target.
+- Current fork lifecycle (`iPhone14,3 / 24A446`): background/inactive **keeps** exploit
+  and RemoteCall state alive — it does not tear down/re-init on every foreground. On
+  `scenePhase` `.inactive`/`.background`, `handlebg` parks the socket carrier in an empty,
+  kernel-consistent state (`krw_socket_idle`: restores the six `so_rcv` queue words, sees
+  `EAGAIN` on peek) so suspension/SIGKILL cannot close a corrupted `sbuf`. On foreground,
+  `handleSceneBecameActive` calls `krw_socket_rearm` to reinstall the fake mbuf before any
+  tweak runs. The earlier black/unresponsive reopen came from tearing down KRW/RemoteCall
+  on background and auto-reinitializing `ds_run()` on foreground.
+- Explicit Respring and `UIApplication.willTerminateNotification` still run the full
+  synchronous `teardownForLifecycle`/`terminateForLifecycle` path: RemoteCall destroy,
+  `ds_fini` → `krw_fini` → `SOCKET_CARRIER DEINIT`, ANE model unload.
+- `libkrw.m` keeps `atexit(krw_atexit_cleanup)` and fatal-signal cleanup handlers
+  (`SIGSEGV/SIGBUS/SIGILL/SIGTRAP/SIGABRT/SIGTERM/SIGINT`) that restore the socket
+  carrier before exit. Removing atexit caused `sbflush` panics when a suspended carrier
+  was force-killed; parking it on background closes the remaining SIGKILL path.
 - `ds_request_cancel()` / `krw_request_cancel()` cancel an in-flight exploit init loop;
   lifecycle teardown is deferred until `ds_run` exits, preventing carrier/init races.
 - `libkrw.m` installs fatal-signal cleanup handlers (`SIGSEGV/SIGBUS/SIGILL/SIGTRAP/
@@ -60,11 +65,15 @@ app was killed while the socket-carrier KRW was active, the kernel could also pa
 
 ## Device validation (`slopius/phase27/receipts/`)
 
-- `-lifetest` background/foreground cycles: `scene inactive` → `perform teardown begin` →
-  `cleanupQueue: destroy remote call done` → `ds_fini` → `SOCKET_CARRIER DEINIT PASS
-  queue_restored=1` → `scene active` → `SLIDE_CACHE HIT/VERIFIED` → `SOCKET_CARRIER ACTIVE`
-  → RemoteCall synthetic switch success. SpringBoard pid stayed stable (`37`).
-- Respring test path: `mgr.respring()` runs the same synchronous teardown before showing
-  the overlay; overlay is one-shot and auto-cleared.
-- Final device state after reboot: iOS 27.0 (24A435), booted/unlocked, no new kernel
-  panic (panic count 52; latest is the earlier temporary diagnostic panic 52).
+- `-lifetest -lifetesttweaks -lifeteststay` background/foreground cycles on 24A446:
+  `scene inactive` → `handlebg ... state kept` → `SOCKET_CARRIER IDLE` → `scene active` →
+  `SOCKET_CARRIER REARM`; RemoteCall/SpringBoard stayed alive. After backgrounding again,
+  SIGKILL (`process terminate --kill`) of lara exited cleanly with device still connected
+  and no new panic log (previous build panicked in `sbflush` with `cc 8 mbcnt 0`).
+- Respring test path: `mgr.respring()` runs synchronous teardown before showing the
+  one-shot overlay; overlay auto-clears after 2 s and on foreground.
+- Float dock toggle: enable presents floating dock; disable dismisses/hides window, shows
+  stock dock, restores original support IMPs stored in SpringBoard associations (works
+  across separate lara launches); screenshots confirm enabled capsule vs stock dock.
+- Final device state: iOS 27.0.1 (24A446), booted/unlocked; no new kernel panic after the
+  lifecycle fixes (latest panic remains `panic-full-2026-12-27-115128`).

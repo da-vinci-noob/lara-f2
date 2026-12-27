@@ -14,6 +14,7 @@ struct RemoteView: View {
     @State private var running: Bool = false
     @State private var columns: Int = 5
     @State private var labelsHidden: Bool = false
+    @State private var floatingDockOn: Bool = false
     @State private var performanceHUD: Int = -1
     @AppStorage("rcdockunlimited") private var rcdockunlimited: Bool = false
     @State private var customProcessName: String = "SpringBoard"
@@ -146,15 +147,20 @@ struct RemoteView: View {
 
             Section {
                 Button {
-                    run("Enable Floating Dock") {
-                        let result = enable_floating_dock(mgr.sbProc)
+                    let disable = floatingDockOn
+                    run(disable ? "Disable Floating Dock" : "Enable Floating Dock") {
+                        let result = disable ? disable_floating_dock(mgr.sbProc) : enable_floating_dock(mgr.sbProc)
                         return result == 0
-                            ? "enable_floating_dock() -> ok"
-                            : "enable_floating_dock() -> failed (\(result))"
+                            ? (disable ? "disable_floating_dock() -> ok" : "enable_floating_dock() -> ok")
+                            : (disable ? "disable_floating_dock() -> failed (\(result))"
+                                       : "enable_floating_dock() -> failed (\(result))")
+                    } onComplete: { _ in
+                        refreshFloatingDockState()
                     }
                 } label: {
-                    Text("Enable Floating Dock")
+                    Text(floatingDockOn ? "Disable Floating Dock" : "Enable Floating Dock")
                 }
+                .disabled(!mgr.rcready)
                 
                 Button {
                     run("Enable Grid App Switcher") {
@@ -533,9 +539,13 @@ struct RemoteView: View {
         .navigationTitle(Text("Tweaks"))
         .onAppear {
             refreshLabelState()
+            refreshFloatingDockState()
         }
         .onChange(of: mgr.rcready) { ready in
-            if ready { refreshLabelState() }
+            if ready {
+                refreshLabelState()
+                refreshFloatingDockState()
+            }
         }
         .onDisappear {
             if freakyrunning, let proc = mgr.sbProc {
@@ -552,6 +562,16 @@ struct RemoteView: View {
                 DispatchQueue.main.async {
                     self.labelsHidden = (hidden == 1)
                 }
+            }
+        }
+    }
+
+    private func refreshFloatingDockState() {
+        guard mgr.rcready, let proc = mgr.sbProc else { return }
+        DispatchQueue.global(qos: .userInitiated).async {
+            let on = floating_dock_enabled(proc)
+            DispatchQueue.main.async {
+                self.floatingDockOn = (on == 1)
             }
         }
     }

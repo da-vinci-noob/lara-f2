@@ -4,7 +4,7 @@
   <p><b>lara customization toolbox, ported to our ANE F2 plane-ID kernel R/W exploit.</b><br>
   iPhone 16e (<code>iPhone17,5</code>) · iOS 27.0 RC <code>24A435</code> · iPhone 13 Pro Max (<code>iPhone14,3</code>) · iOS 27.0.1 <code>24A446</code><br>
   libkrw F2 backend · data-only post-exploit SBX/VFS · SpringBoard RemoteCall tweaks</p>
-  <p><b>Release v1.0.8</b> — signed IPA: <a href="https://github.com/Ping-2o/lara-f2/releases/tag/v1.0.8"><code>lara-f2.ipa</code></a></p>
+  <p><b>Release v1.0.15-ios27</b> — fork IPA: <a href="https://github.com/da-vinci-noob/lara-f2/releases/tag/v1.0.15-ios27"><code>lara.ipa</code></a></p>
   <p>
     <a href="#exploitation">Exploitation</a> •
     <a href="#post-exploit-sbxvfs">Post-exploit SBX/VFS</a> •
@@ -55,16 +55,19 @@ Concretely:
   [docs/REMOTECALL.md](docs/REMOTECALL.md).
 * **SpringBoard tweaks verified on iPhone14,3 / 24A446**: 5-column dock
   (`set_dock_icon_count` disables auto-fit, sets dock `gridSize` + portrait columns and
-  verifies `maximumIconCount`), Floating Dock (iOS 27
+  verifies `maximumIconCount`), Floating Dock toggle (iOS 27
   `SBFloatingDockController initWithWindowScene:homeScreenContextProvider:applicationController:`
-  invoked on SpringBoard's main thread via `NSInvocation`, then presented with the stock
-  dock container hidden), and Icon Labels toggle (`SBIconView allowsLabelArea` swizzle +
+  invoked on SpringBoard's main thread via `NSInvocation`; Disable Floating Dock dismisses the
+  floating dock window, shows the stock dock, and restores the original support IMPs stored as
+  SpringBoard associations), and Icon Labels toggle (`SBIconView allowsLabelArea` swizzle +
   recursive view walk; button switches between Hide Icon Labels and Show Icon Labels).
-  Test flags: `-rctwice`, `-rctfloating`, `-rcthide`, `-rctmethods`,
+  Test flags: `-rctwice`, `-rctfloating`, `-rctfdoff`, `-rcthide`, `-rctshow`, `-rctmethods`,
   `-rctonce`, `-rcttarget SpringBoard`.
-* **Lifecycle**: background/respring tears down the socket carrier and RemoteCall
-  synchronously and re-initializes cleanly on foreground; the respring overlay is one-shot
-  — see [docs/LIFECYCLE_FIX.md](docs/LIFECYCLE_FIX.md).
+* **Lifecycle**: background keeps exploit + RemoteCall state alive (no foreground reinit);
+  the socket carrier is parked in an empty, kernel-consistent state on inactive/background and
+  re-armed on foreground, so a suspension/SIGKILL cannot close a corrupted `sbuf` and panic
+  `sbflush`. Respring/termination tear down normally; signal handler and atexit restore the
+  carrier — see [docs/LIFECYCLE_FIX.md](docs/LIFECYCLE_FIX.md).
 * **Guarded**: kcall/launchd stash, JIT/launchd RemoteCall tweaks, RO/SPTM writes,
   `sbx_elevate`, panic/ASLR/crashproc and launchd persistence remain guarded — see
   [Guarded features & why](#guarded-features--why).
@@ -746,11 +749,13 @@ All on the 24A435 device (`iPhone17,5`); panics are counted from `systemCrashLog
 - Profile: cached signed `iPhone14,3-24A446.signed.v4.json` (`va_bits=39 slide_pin=4`); `ds_run` and libkrw selftest PASS.
 - RemoteCall: init on SpringBoard pid 37 PASS; remote `getpid=37`; two sequential sessions PASS.
 - Dock: `gridSize 0x10004 -> 0x10005 (readback 0x10005)`, `portraitColumns -> 5`, `maximumIconCount=5`, `set_dock_icon_count=0`; screenshot shows the expanded 5-slot dock.
-- Floating Dock: controller created via main-thread `NSInvocation`, `presented=1`, `floatingDockWindow` non-NULL, stock dock container `hidden=1`, `enable_floating_dock=0`.
+- Floating Dock enable: controller created via main-thread `NSInvocation`, `presented=1`, `floatingDockWindow` non-NULL, stock dock container `hidden=1`, `fd_enabled_mid=1`, `enable_floating_dock=0`; screenshot shows floating dock capsule.
+- Floating Dock disable: `dismissFloatingDockIfPresentedAnimated:completionHandler:`, floating window hidden, stock dock shown, original support IMPs restored via SpringBoard associations (`floating dock support restored`), `fd_enabled_end=0`; screenshot shows stock dock. Enable again after disable reuses the controller; disable works across separate lara launches.
 - Hide Icon Labels: `Initial hidden labels: 24`; `allowsLabelArea` swizzled NO; `hide_icon_labels=24`, `labels_hidden=1`.
 - Show Icon Labels: restores original `allowsLabelArea`; `Visible labels: 24`, `show_icon_labels=24`, `labels_hidden=0`; UI button switches between Hide/Show.
-- End-to-end: `[rctwice] result=0`, SpringBoard pid 37 alive, `[libkrw] SOCKET_CARRIER DEINIT PASS`.
-- Background/foreground: exploit + RemoteCall stay alive across background (`handlebg` keeps state; no auto-reinit); resumed app shows `dsready=true rcready=true` without black screen. Respring/termination still tear down; signal handler and atexit no longer perform ANE R/W during termination.
+- End-to-end: `[rctwice] result=0`, SpringBoard alive, `[libkrw] SOCKET_CARRIER DEINIT PASS`.
+- Background/foreground + socket idle: `handlebg` keeps state and parks the carrier (`SOCKET_CARRIER IDLE`), foreground re-arms it (`SOCKET_CARRIER REARM`); SIGKILL while backgrounded exits cleanly with no new `sbflush` panic; `atexit` + signal cleanup restored for normal exits.
+- Upstream sync: merged `Ping-2o/lara-f2` main through `v1.0.14` (park/harvest slide pin, low-nibble MTE tags, direct rootvnode, sequential sysinit, signal cleanup, signed-profile scratch cell for carrier/selftest, wide-VA fixes, idempotent `sbx_escape`, H12/A13 model load). Fork version `1.0.15` build `16`.
 
 | Run | Slide | Result |
 |---|---|---|

@@ -314,6 +314,7 @@ struct lara: App {
                                     if CommandLine.arguments.contains("-rctmethods") { testMode |= 4 }
                                     if CommandLine.arguments.contains("-rctonce") { testMode |= 8 }
                                     if CommandLine.arguments.contains("-rctshow") { testMode |= 16 }
+                                    if CommandLine.arguments.contains("-rctfdoff") { testMode |= 32 }
                                     let r = target.withCString { lara_rctest2($0, killSB, reenter, testMode) }
                                     print("[rctwice] result=\(r)")
                                     fflush(stdout)
@@ -479,6 +480,11 @@ struct lara: App {
         // down on every inactive/background transition and re-running ds_run on
         // foreground left the app black/unresponsive on return. State is torn
         // down only for an explicit respring or app termination.
+        // Park the socket carrier in an empty, kernel-consistent state so a
+        // suspension/SIGKILL cannot close a corrupted socket buffer (sbflush panic).
+        if !mgr.dsrunning {
+            ds_socket_idle()
+        }
         mgr.sceneIsActive = false
         print("[lifecycle] handlebg returned (state kept)")
         fflush(stdout)

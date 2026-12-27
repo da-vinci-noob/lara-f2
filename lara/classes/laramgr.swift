@@ -421,6 +421,8 @@ final class laramgr: ObservableObject {
     func handleSceneBecameActive() {
         print("[lifecycle] handleSceneBecameActive dsready=\(dsready) rcready=\(rcready) wasDs=\(wasDsReadyBeforeLifecycle) wasRc=\(wasRcReadyBeforeLifecycle) inFlight=\(lifecycleTeardownInFlight)")
         fflush(stdout)
+        // Re-arm the socket carrier parked by handlebg before any tweak runs.
+        ds_socket_rearm()
         sceneIsActive = true
         if showrespring {
             showrespring = false
