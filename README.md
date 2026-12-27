@@ -3,8 +3,8 @@
   <h1>lara-f2</h1>
   <p><b>Profile-driven ANE F2 plane-ID kernel R/W customization toolbox.</b><br>
   iOS 27.0 – 27.2.1 · 41 devices / 701 builds in the auto-offsets DB · data-only libkrw backend</p>
-  <p><b>Fork release v1.0.20-ios27 (21)</b> —
-    <a href="https://github.com/da-vinci-noob/lara-f2/releases/tag/v1.0.20-ios27"><code>lara.ipa</code></a> ·
+  <p><b>Fork release v1.0.21-ios27 (22)</b> —
+    <a href="https://github.com/da-vinci-noob/lara-f2/releases/tag/v1.0.21-ios27"><code>lara.ipa</code></a> ·
     <a href="https://github.com/Ping-2o/lara-f2/releases">Upstream releases</a> ·
     <a href="https://github.com/Ping-2o/lara-f2/issues">Issues</a></p>
   <p>
@@ -134,8 +134,20 @@ Deep dives:
   serializes all RemoteCall work (state refresh, actions) on one serial queue and refreshes
   label/dock state in one task. Opening RemoteCall Customizer no longer races concurrent
   remote memory translations against the socket carrier or crashes SpringBoard.
+* **Tweak audit fixes** — SBX escape uses OS 27 Option A (issue/consume a real read-write
+  extension, patch only `ext+0x40/+0x48`), avoiding the sandbox `sfree on freed allocation`
+  kernel panic on exit. Grid App Switcher also sets `switcherStyle=2` on the live
+  `SBMainSwitcherControllerCoordinator.settings` so KVO rebuilds the grid. Status Bar Time
+  Format no longer over-releases autoreleased NSStrings and reads back `dateFormat`.
+  Upside-down skips the removed `_orientationMode` selector; Debug Overlay uses the iOS 27
+  main window scene and synchronous main-thread overlay creation; Performance HUD values
+  0/1/2/3/5/7/8/9/10 and Off all roundtrip. Liquid Glass restore writes GlobalPreferences
+  (not MobileGestalt); OTA/ScreenTime VFS writes verify immediately; Passcode discovers
+  newer TelephonyUI cache dirs; Unblacklist handles missing iOS 27 plists; SpringBoard
+  Customizer and dirtyZero version gates include iOS 27.
 * Test flags: `-rctwice`, `-rctfloating`, `-rctfdoff`, `-rcthide`, `-rctshow`,
-  `-rctmethods`, `-rctonce`, `-rctparallel`, `-rctaftersbx`, `-rcttarget SpringBoard`.
+  `-rctmethods`, `-rctonce`, `-rctparallel`, `-rctaftersbx`, `-rctall`, `-rctgrid`,
+  `-tweakstest`, `-rcttarget SpringBoard`.
 
 ### Localization (new in v1.0.17)
 
@@ -172,14 +184,14 @@ update is required because profiles are fetched remotely.
 
 ## Install
 
-**Fork release v1.0.20-ios27**: download `lara.ipa` from
-[GitHub Releases](https://github.com/da-vinci-noob/lara-f2/releases/tag/v1.0.20-ios27).
+**Fork release v1.0.21-ios27**: download `lara.ipa` from
+[GitHub Releases](https://github.com/da-vinci-noob/lara-f2/releases/tag/v1.0.21-ios27).
 
 ```bash
 shasum -a 256 lara.ipa
 ```
 
-The attached fork IPA is a locally built Release (`com.roooot.lara`, version `1.0.20 (21)`,
+The attached fork IPA is a locally built Release (`com.roooot.lara`, version `1.0.21 (22)`,
 unsigned, `ldid`-signed with `Config/lara.entitlements`). Re-sign it with your own team/bundle
 identifier (or build from source), then install with `devicectl`, AltStore, or TrollStore:
 
@@ -230,7 +242,7 @@ Fork IPA build (local script, no CI trigger):
 ```bash
 brew install ldid   # one-time
 ./scripts/build_ipa.sh
-# -> build/lara.ipa (version 1.0.20 build 21, ldid-signed with Config/lara.entitlements)
+# -> build/lara.ipa (version 1.0.21 build 22, ldid-signed with Config/lara.entitlements)
 # -> build/xcodebuild.log
 ```
 
@@ -287,7 +299,13 @@ All validated on iPhone 13 Pro Max (`iPhone14,3`), iOS 27.0.1 `24A446`, xnu
   RemoteView now uses one serial queue and one combined refresh task, so the first remote
   memory translations after SBX cannot race the socket carrier.
 - Upstream sync: merged `Ping-2o/lara-f2` through `v1.0.17` (Chinese localization + language
-  picker, v1.0.17 README/docs refresh); fork release `1.0.20` build `21`.
+  picker, v1.0.17 README/docs refresh); fork release `1.0.21` build `22`.
+- Tweak audit (`-tweakstest`): 27 PASS / 2 conditional. RemoteCall suite (`-rctall`): status
+  bar format roundtrip, grid 4x6→5x5→4x6, upside-down, floating dock on/off, grid app
+  switcher (app cards confirmed visually after live-settings fix), debug overlay, HUD
+  0/1/2/3/5/7/8/9/10+off, dock 5 columns, hide/show labels all PASS. The two conditional
+  audit items: 3 App Bypass succeeds on `lara.app` (Demo.app xattr returned EPERM);
+  JIT Enabler requires a running get-task-allow target and returned EPERM on self test.
 
 ---
 

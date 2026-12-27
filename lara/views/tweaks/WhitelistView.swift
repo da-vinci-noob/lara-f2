@@ -93,6 +93,10 @@ struct WhitelistView: View {
         defer { patching = false }
         var next: [String: String] = [:]
         for f in files {
+            if !FileManager.default.fileExists(atPath: f.path) {
+                next[f.path] = "(missing — Patch will create it)"
+                continue
+            }
             guard let data = sbxread(path: f.path, maxSize: 2 * 1024 * 1024) else {
                 next[f.path] = "(failed to read)"
                 continue
@@ -120,16 +124,22 @@ struct WhitelistView: View {
         }
 
         var failures: [String] = []
+        var patched = 0
 
         for f in files {
+            guard FileManager.default.fileExists(atPath: f.path) else { continue }
             let result = sbxwrite(path: f.path, data: data)
             if !result.hasPrefix("ok") {
                 failures.append("\(f.name): \(result)")
+            } else {
+                patched += 1
             }
         }
 
         if failures.isEmpty {
-            status = "Patched all files!"
+            status = patched == 0
+                ? "No MobileIdentityData plist files exist on this iOS build."
+                : "Patched \(patched) file(s)!"
         } else {
             status = "Failed to patch: \(failures.joined(separator: ", "))"
         }
@@ -151,11 +161,26 @@ struct WhitelistView: View {
     }
 
     private func sbxwrite(path: String, data: Data) -> String {
-        let fd = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0o644)
+        var fd = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0o644)
+        var restoreOwner: (uid_t, gid_t)?
+        if fd == -1, FileManager.default.fileExists(atPath: path) {
+            let attrs = (try? FileManager.default.attributesOfItem(atPath: path)) ?? [:]
+            if let oldUid = attrs[.ownerAccountID] as? NSNumber,
+               let oldGid = attrs[.groupOwnerAccountID] as? NSNumber,
+               mgr.apfsown(path: path, uid: UInt32(getuid()), gid: UInt32(getgid())) {
+                restoreOwner = (uid_t(truncatingIfNeeded: oldUid.uint32Value), gid_t(truncatingIfNeeded: oldGid.uint32Value))
+                fd = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0o644)
+            }
+        }
         if fd == -1 {
             return vfsfallback(path: path, data: data, reason: "open failed: errno=\(errno) \(String(cString: strerror(errno)))")
         }
-        defer { close(fd) }
+        defer {
+            close(fd)
+            if let (oldUid, oldGid) = restoreOwner {
+                _ = mgr.apfsown(path: path, uid: oldUid, gid: oldGid)
+            }
+        }
 
         let result = data.withUnsafeBytes { ptr in
             write(fd, ptr.baseAddress, ptr.count)

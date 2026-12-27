@@ -516,6 +516,17 @@ struct PasscodeView: View {
                 return path
             }
         }
+        // Newer iOS versions bump the TelephonyUI cache folder number.
+        if let names = try? FileManager.default.contentsOfDirectory(atPath: "/var/mobile/Library/Caches") {
+            let dirs = names.filter { $0.hasPrefix("TelephonyUI-") }.sorted { $0 > $1 }
+            for name in dirs {
+                let path = "/var/mobile/Library/Caches/\(name)"
+                if sbxdirExists(path: path) {
+                    mgr.logmsg("TelephonyUI cache: \(path)")
+                    return path
+                }
+            }
+        }
         
         return nil
     }

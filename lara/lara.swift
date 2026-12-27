@@ -99,7 +99,7 @@ struct lara: App {
                 IconThemeFixupView()
             }
             .onAppear {
-                let isAutorun = CommandLine.arguments.contains("-autorun") || CommandLine.arguments.contains("-primtest") || CommandLine.arguments.contains("-rcprobe") || CommandLine.arguments.contains("-rctest") || CommandLine.arguments.contains("-rctwice") || CommandLine.arguments.contains("-rcdump2") || CommandLine.arguments.contains("-rcdump3") || CommandLine.arguments.contains("-lifetest") || CommandLine.arguments.contains("-sysinit") || CommandLine.arguments.contains("-sigtermtest") || CommandLine.arguments.contains("-doubleinit")
+                let isAutorun = CommandLine.arguments.contains("-autorun") || CommandLine.arguments.contains("-primtest") || CommandLine.arguments.contains("-rcprobe") || CommandLine.arguments.contains("-rctest") || CommandLine.arguments.contains("-rctwice") || CommandLine.arguments.contains("-rcdump2") || CommandLine.arguments.contains("-rcdump3") || CommandLine.arguments.contains("-lifetest") || CommandLine.arguments.contains("-sysinit") || CommandLine.arguments.contains("-sigtermtest") || CommandLine.arguments.contains("-doubleinit") || CommandLine.arguments.contains("-tweakstest")
                 gAutorunMode = isAutorun
                 if isAutorun {
                     let docsPath = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first!.path
@@ -160,6 +160,12 @@ struct lara: App {
                                     print("[rcprobe] ds_run failed")
                                     fflush(stdout)
                                     DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { exit(1) }
+                                    return
+                                }
+                                if CommandLine.arguments.contains("-tweakstest") && success {
+                                    runTweakAudit()
+                                    fflush(stdout)
+                                    DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { exit(0) }
                                     return
                                 }
                                 if CommandLine.arguments.contains("-lifetest") {
@@ -317,6 +323,8 @@ struct lara: App {
                                     if CommandLine.arguments.contains("-rctfdoff") { testMode |= 32 }
                                     if CommandLine.arguments.contains("-rctparallel") { testMode |= 64 }
                                     if CommandLine.arguments.contains("-rctaftersbx") { testMode |= 128 }
+                                    if CommandLine.arguments.contains("-rctall") { testMode |= 256 }
+                                    if CommandLine.arguments.contains("-rctgrid") { testMode |= 512 }
                                     let r = target.withCString { lara_rctest2($0, killSB, reenter, testMode) }
                                     print("[rctwice] result=\(r)")
                                     fflush(stdout)

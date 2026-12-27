@@ -182,7 +182,7 @@ struct ToolsView: View {
             Section {
                 HStack {
                     if showtoken {
-                        Text(L(mgr.sbxready ? "tkn" : "No Saved Token."))
+                        Text(token.isEmpty ? L("No Saved Token.") : token)
                             .foregroundColor(.secondary)
                             .monospaced()
                     } else {
