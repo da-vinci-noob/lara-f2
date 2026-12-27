@@ -199,7 +199,7 @@ struct SystemColor: View {
                     }
                 } footer: {
                     Text("[Respring](https://roooot.dev/respring.html) to apply. \n")
-                    + Text(status)
+                    + Text(L(status))
                 }
                 
                 Section {
@@ -272,10 +272,10 @@ struct SystemColor: View {
                 )
             }
 
-            status = "Loaded \(entries.count) colors"
+            status = LF("Loaded %d colors", entries.count)
 
         } catch {
-            status = "Failed: \(error.localizedDescription)"
+            status = LF("Failed: %@", error.localizedDescription)
             print(error)
         }
     }
@@ -304,12 +304,12 @@ struct SystemColor: View {
         do {
             try original.write(to: URL(fileURLWithPath: tmp))
         } catch {
-            status = "Temp write failed: \(error.localizedDescription)"
+            status = LF("Temp write failed: %@", error.localizedDescription)
             return
         }
 
         let res = mgr.lara_overwritefile(target: syspath, source: tmp)
-        status = res.ok ? "Patched!" : "Failed: \(res.message)"
+        status = res.ok ? L("Patched!") : LF("Failed: %@", res.message)
 
         try? FileManager.default.removeItem(atPath: tmp)
     }

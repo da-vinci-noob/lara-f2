@@ -25,10 +25,10 @@ public struct WelcomeSheetRow: View {
                 .scaledToFit()
                 .frame(width: 40, height: 25, alignment: .center)
             VStack(alignment: .leading) {
-                Text(title)
+                Text(L(title))
                     .lineLimit(1)
                     .fontWeight(.medium)
-                Text(text)
+                Text(L(text))
                     .multilineTextAlignment(.leading)
             }
         }

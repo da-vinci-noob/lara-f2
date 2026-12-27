@@ -36,7 +36,7 @@ public struct PlainToggle: View {
                         Image(systemName: icon)
                             .frame(width: 20, alignment: .center)
                     }
-                    Text(text)
+                    Text(L(text))
                     Spacer()
                     if infoType == .info || infoType == .warning {
                         Button(action: {

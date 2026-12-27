@@ -16,9 +16,9 @@ public class Alertinator {
     
     public func alert(title: String, body: String, showCancel: Bool = true) {
         Task { @MainActor in
-            alertController = UIAlertController(title: title, message: body, preferredStyle: .alert)
+            alertController = UIAlertController(title: L(title), message: L(body), preferredStyle: .alert)
             if showCancel {
-                alertController?.addAction(.init(title: "OK", style: .cancel))
+                alertController?.addAction(.init(title: L("OK"), style: .cancel))
             }
             alertController?.view.tintColor = UIColor(named: "AccentColor")
             self.present(alertController!)
@@ -27,12 +27,12 @@ public class Alertinator {
     
     public func alert(title: String, body: String, showCancel: Bool = true, actionLabel: String = "OK", action: @escaping () -> Void) {
         Task { @MainActor in
-            alertController = UIAlertController(title: title, message: body, preferredStyle: .alert)
-            alertController?.addAction(.init(title: actionLabel, style: .default) { _ in
+            alertController = UIAlertController(title: L(title), message: L(body), preferredStyle: .alert)
+            alertController?.addAction(.init(title: L(actionLabel), style: .default) { _ in
                 action()
             })
             if showCancel {
-                alertController?.addAction(.init(title: "Cancel", style: .cancel))
+                alertController?.addAction(.init(title: L("Cancel"), style: .cancel))
             }
             alertController?.view.tintColor = UIColor(named: "AccentColor")
             self.present(alertController!)
@@ -41,18 +41,18 @@ public class Alertinator {
     
     public func prompt(title: String, placeholder: String, showCancel: Bool = true, completion: @escaping (String?) async -> Void) {
         Task { @MainActor in
-            alertController = UIAlertController(title: title, message: nil, preferredStyle: .alert)
+            alertController = UIAlertController(title: L(title), message: nil, preferredStyle: .alert)
             alertController?.addTextField { field in
-                field.placeholder = placeholder
+                field.placeholder = L(placeholder)
             }
             if showCancel {
-                alertController?.addAction(UIAlertAction(title: "Cancel", style: .cancel) { _ in
+                alertController?.addAction(UIAlertAction(title: L("Cancel"), style: .cancel) { _ in
                     Task {
                         await completion(nil)
                     }
                 })
             }
-            alertController?.addAction(UIAlertAction(title: "OK", style: .default) { _ in
+            alertController?.addAction(UIAlertAction(title: L("OK"), style: .default) { _ in
                 let field = self.alertController?.textFields?.first
                 Task {
                     await completion(field?.text)

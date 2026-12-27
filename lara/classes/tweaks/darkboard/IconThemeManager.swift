@@ -568,7 +568,7 @@ final class IconThemeManager: ObservableObject {
 
         isFixingUp = true
         fixupProgress = 0
-        fixupMessage = "Restoring original app icons..."
+        fixupMessage = L("Restoring original app icons...")
 
         let apps = installedApps.filter { !$0.hiddenFromSpringboard && !$0.pngIconPaths.isEmpty }
         let appCount = max(Double(apps.count), 1.0)
@@ -578,7 +578,7 @@ final class IconThemeManager: ObservableObject {
             for (index, app) in apps.enumerated() {
                 DispatchQueue.main.async {
                     self.fixupProgress = Double(index) / appCount
-                    self.fixupMessage = "Fixing \(app.name)"
+                    self.fixupMessage = LF("Fixing %@", app.name)
                 }
                 do {
                     try app.restorePNGIcons()
@@ -589,7 +589,7 @@ final class IconThemeManager: ObservableObject {
 
             DispatchQueue.main.async {
                 self.fixupProgress = 1.0
-                self.fixupMessage = errors.isEmpty ? "Your apps should now function properly." : errors.joined(separator: "\n\n")
+                self.fixupMessage = errors.isEmpty ? L("Your apps should now function properly.") : errors.joined(separator: "\n\n")
                 self.isFixingUp = false
                 UserDefaults.standard.set(false, forKey: self.pendingFixupKey)
             }
@@ -803,10 +803,10 @@ struct IconThemeFixupView: View {
                     .font(.system(size: 64))
                     .foregroundStyle(manager.isFixingUp ? .orange : .green)
 
-                Text(manager.isFixingUp ? "Fixing apps..." : "Fixup complete")
+                Text(L(manager.isFixingUp ? "Fixing apps..." : "Fixup complete"))
                     .font(.title2.bold())
 
-                Text(manager.fixupMessage.isEmpty ? "Reopen lara after respring and initialize SBX so icon backups can be restored." : manager.fixupMessage)
+                Text(manager.fixupMessage.isEmpty ? L("Reopen lara after respring and initialize SBX so icon backups can be restored.") : L(manager.fixupMessage))
                     .multilineTextAlignment(.center)
                     .foregroundStyle(.secondary)
                     .padding(.horizontal)
@@ -816,7 +816,7 @@ struct IconThemeFixupView: View {
 
                 Spacer()
 
-                Button(manager.isFixingUp ? "Please wait" : "Close") {
+                Button(L(manager.isFixingUp ? "Please wait" : "Close")) {
                     manager.dismissFixupSheet()
                 }
                 .buttonStyle(.borderedProminent)

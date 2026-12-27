@@ -65,7 +65,7 @@ struct FontPicker: View {
                                 if repo.isloading {
                                     ProgressView()
                                 } else if let error = repo.error {
-                                    Text(error)
+                                    Text(L(error))
                                         .font(.caption)
                                         .foregroundColor(.orange)
                                 }
@@ -91,7 +91,7 @@ struct FontPicker: View {
                 Section {
                     Picker("Target Style", selection: $selectedTarget) {
                         ForEach(styletarget.allCases, id: \.self) { target in
-                            Text(target.rawValue).tag(target)
+                            Text(L(target.rawValue)).tag(target)
                         }
                     }
                     .pickerStyle(.segmented)
@@ -125,7 +125,7 @@ struct FontPicker: View {
                 }
                 
                 Section {
-                    Text(globallogger.logs.last ?? "No logs yet")
+                    Text(globallogger.logs.last ?? L("No logs yet"))
                         .font(.system(size: 13, design: .monospaced))
                     
                     Button("Respring") {
@@ -416,7 +416,7 @@ struct FontRepoView: View {
                             if repo.isloading {
                                 ProgressView()
                             } else if let error = repo.error {
-                                Text(error)
+                                Text(L(error))
                                     .font(.caption)
                                     .foregroundColor(.orange)
                             } else if !isdefaultrepo(repo.url) {
@@ -472,7 +472,7 @@ struct FontRepoView: View {
                 }
                 Button("Cancel", role: .cancel) {}
             } message: {
-                Text("Example: \n\(defaultrepo)")
+                Text(LF("Example:\n%@", defaultrepo))
             }
         }
     }

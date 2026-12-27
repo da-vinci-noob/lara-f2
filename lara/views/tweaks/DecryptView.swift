@@ -66,7 +66,7 @@ struct DecryptView: View {
 
                 Section {
                     if filteredapps.isEmpty {
-                        Text(query.isEmpty ? "Loading..." : "No matches.")
+                        Text(L(query.isEmpty ? "Loading..." : "No matches."))
                             .foregroundColor(.secondary)
                     } else {
                         ForEach(filteredapps) { app in

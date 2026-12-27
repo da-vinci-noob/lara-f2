@@ -20,14 +20,14 @@ struct ScreenTimeView: View {
                 HStack {
                     Text("Screen Time")
                     Spacer()
-                    Text(screenTimeDisabled ? "Disabled" : "Enabled")
+                    Text(L(screenTimeDisabled ? "Disabled" : "Enabled"))
                         .foregroundColor(screenTimeDisabled ? .red : .green)
                         .monospaced()
                 }
                 HStack {
                     Text("Preferences backup")
                     Spacer()
-                    Text(backupExists ? "Found" : "Not found")
+                    Text(L(backupExists ? "Found" : "Not found"))
                         .foregroundColor(backupExists ? .green : .secondary)
                         .monospaced()
                 }
@@ -91,7 +91,7 @@ struct ScreenTimeView: View {
         .alert("Result", isPresented: .constant(lastResult != nil)) {
             Button("OK") { lastResult = nil }
         } message: {
-            Text(lastResult ?? "")
+            Text(L(lastResult ?? ""))
         }
     }
 

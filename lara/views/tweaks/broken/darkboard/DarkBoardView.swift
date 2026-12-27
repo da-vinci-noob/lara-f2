@@ -128,7 +128,7 @@ struct DarkBoardView: View {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Themes")
                         .font(.headline)
-                    Text("\(manager.themes.count) imported")
+                    Text(LF("%d imported", manager.themes.count))
                         .foregroundStyle(.secondary)
                         .font(.caption)
                 }
@@ -225,8 +225,8 @@ struct DarkBoardView: View {
             Color.black.opacity(0.15).ignoresSafeArea()
             VStack(spacing: 12) {
                 ProgressView(value: progress, total: 1.0)
-                Text(title).font(.headline)
-                Text(message)
+                Text(L(title)).font(.headline)
+                Text(L(message))
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
@@ -284,7 +284,7 @@ private struct ThemeCardView: View {
             }
 
             Button(action: onToggle) {
-                Text(selectionIndex == nil ? "Select" : "Selected: \(selectionIndex! + 1)")
+                Text(selectionIndex == nil ? L("Select") : LF("Selected: %d", selectionIndex! + 1))
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 10)
                     .background(selectionIndex == nil ? Color.secondary.opacity(0.2) : Color.accentColor)
@@ -401,7 +401,7 @@ private struct OverrideSelectionView: View {
                             .clipShape(RoundedRectangle(cornerRadius: 14))
                         VStack(alignment: .leading) {
                             Text(choice.theme.name)
-                            Text(choice.theme.name == manager.iconOverrides[app.bundleIdentifier] ? "Current override" : "Tap to set")
+                            Text(L(choice.theme.name == manager.iconOverrides[app.bundleIdentifier] ? "Current override" : "Tap to set"))
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }

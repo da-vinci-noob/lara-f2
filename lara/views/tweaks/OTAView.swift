@@ -12,7 +12,7 @@ struct OTAView: View {
                 HStack {
                     Text("OTA Updates")
                     Spacer()
-                    Text(otaDisabled ? "Disabled" : "Enabled")
+                    Text(L(otaDisabled ? "Disabled" : "Enabled"))
                         .foregroundColor(otaDisabled ? .red : .green)
                         .monospaced()
                 }
@@ -62,7 +62,7 @@ struct OTAView: View {
         .alert("Result", isPresented: .constant(lastResult != nil)) {
             Button("OK") { lastResult = nil }
         } message: {
-            Text(lastResult ?? "")
+            Text(L(lastResult ?? ""))
         }
     }
 

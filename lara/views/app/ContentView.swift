@@ -251,7 +251,7 @@ struct ContentView: View {
             } footer: {
                 VStack(alignment: .leading, spacing: 4) {
                     if let error = mgr.rcLastError ?? mgr.sbProc?.lastError {
-                        Text("Error: \(error)")
+                        Text(LF("Error: %@", String(describing: error)))
                             .foregroundColor(.red)
                     }
                     if RemoteCall.isLiveContainerRuntime() && !RemoteCall.isLiveProcessRuntime() {

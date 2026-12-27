@@ -38,7 +38,7 @@ struct DarkBoardExploreView: View {
         .onChange(of: filter)         { _ in updateDisplayedThemes() }
         .onChange(of: gallery.themes) { _ in updateDisplayedThemes() }
         .alert(item: $alert) { a in
-            Alert(title: Text("Theme Gallery"), message: Text(a.message), dismissButton: .default(Text("OK")))
+            Alert(title: Text("Theme Gallery"), message: Text(L(a.message)), dismissButton: .default(Text("OK")))
         }
     }
 
@@ -54,14 +54,14 @@ struct DarkBoardExploreView: View {
                         filter = candidate
                     } label: {
                         if filter == candidate {
-                            Label(candidate.rawValue, systemImage: "checkmark")
+                            Label(L(candidate.rawValue), systemImage: "checkmark")
                         } else {
-                            Text(candidate.rawValue)
+                            Text(L(candidate.rawValue))
                         }
                     }
                 }
             } label: {
-                Label(filter.rawValue, systemImage: "line.3.horizontal.decrease.circle")
+                Label(L(filter.rawValue), systemImage: "line.3.horizontal.decrease.circle")
                     .padding(.horizontal, 12)
                     .padding(.vertical, 8)
                     .background(.thinMaterial)
@@ -81,7 +81,7 @@ struct DarkBoardExploreView: View {
             VStack(alignment: .leading, spacing: 12) {
                 Text("Could not load the Cowabunga gallery.")
                     .font(.headline)
-                Text(loadError)
+                Text(L(loadError))
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                 Button("Retry") {
@@ -192,7 +192,7 @@ private struct GalleryThemeCard: View {
                                   : "arrow.down.circle")
                         }
 
-                        Text(isImported ? "Reimport Theme" : "Import Theme")
+                        Text(L(isImported ? "Reimport Theme" : "Import Theme"))
                     }
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 10)

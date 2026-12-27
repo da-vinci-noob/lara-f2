@@ -20,7 +20,7 @@ public struct HeaderLabel: View {
         HStack {
             Image(systemName: icon)
                 .frame(width: width.headerIcon, alignment: .center)
-            Text(text)
+            Text(L(text))
         }
     }
 }

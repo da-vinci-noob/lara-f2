@@ -188,7 +188,7 @@ struct RemoteView: View {
                 Button {
                     togglefreakydog()
                 } label: {
-                    Text(freakyrunning ? "Stop Freaky Dog Overlay" : "Start Freaky Dog Overlay")
+                    Text(L(freakyrunning ? "Stop Freaky Dog Overlay" : "Start Freaky Dog Overlay"))
                 }
                 */
             } footer: {
@@ -587,7 +587,7 @@ struct RemoteView: View {
                 self.mgr.logmsg("(rc) \(result)")
                 onComplete?(result)
                 if self.isRemoteCallFailure(result) {
-                    Alertinator.shared.alert(title: "\(name) Failed", body: result)
+                    Alertinator.shared.alert(title: LF("%@ Failed", name), body: result)
                 }
                 self.running = false
             }

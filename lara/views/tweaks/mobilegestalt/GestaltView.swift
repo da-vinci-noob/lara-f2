@@ -67,7 +67,7 @@ struct GestaltView: View {
                 // artwork tweaks will be added when applying mobilegestalt because there's no "toggleable" bindings.
                 Section(header: HeaderLabel(text: "Device Artwork", icon: "paintbrush.pointed")) {
                     Picker(selection: $mgSubtype) {
-                        Text("Original (\(mgOriginalSubtype))").tag(mgOriginalSubtype)
+                        Text(LF("Original (%d)", mgOriginalSubtype)).tag(mgOriginalSubtype)
                         if isDeviceNotBroke() {
                             Text("Disable Dynamic Island").tag(2436)
                         }

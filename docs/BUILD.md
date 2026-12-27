@@ -1,28 +1,54 @@
 # Build, sign, install, and run
 
-> Targets: `iPhone17,5` (iPhone 16e) / iOS 27.0 RC `24A435` and `iPhone14,3` (iPhone 13 Pro
-> Max) / iOS 27.0.1 `24A446`. Offset profiles are selected by `hw.machine` + `kern.osversion`
-> (`lara_profile_supported`); unknown builds fail closed.
+> Reference device: `iPhone17,5` (iPhone 16e), iOS 27.0 RC `24A435`. Fork-verified target:
+> iPhone 13 Pro Max (`iPhone14,3`, A15, T8110), iOS 27.0.1 `24A446` (cached signed profile
+> `iPhone14,3-24A446`, `va_bits=39`, `slide_pin=4`). Supported range: iOS **27.0 – 27.2.1**
+> across the signed profile DB (41+ devices / 701+ builds). There are no machine/build
+> string gates; the signed profile for the exact `hw.machine` + `kern.osversion` selects
+> offsets, carrier fields, VA layout, slide pin/leak and ANE template data. Unknown builds
+> fail closed.
 
 ## Requirements
 
-* macOS with Xcode and the iOS SDK (the project targets `arm64e`; the app target has
-  `IPHONEOS_DEPLOYMENT_TARGET = 16.0` and links `IOKit`).
-* A signing team and a bundle identifier you can provision (substitute your own; do not
-  rely on the upstream `DEVELOPMENT_TEAM` value in the Xcode project).
-* An iPhone 16e on iOS 27.0 (24A435) with Developer Mode enabled, connected via
-  `xcrun devicectl`.
-* No kernelcache download is required: the F2 libkrw backend computes every per-boot value
-  on device. The upstream kernelcache fetch/import UI is unused by this path.
+* macOS with Xcode and the iOS SDK (the app targets arm64e; deployment target 16.0; links
+  `IOKit`).
+* A signing team and bundle identifier you can provision for on-device installs (substitute
+  your own; do not rely on the upstream `DEVELOPMENT_TEAM` value in the Xcode project).
+* Network access on first launch so the app can fetch and cache the signed profile from
+  `https://lara-f2.pages.dev` (or pre-seed `Library/Caches/offsets_profiles/`).
 
-## 1. Unsigned verification build
+## 1. Unsigned verification build (used for releases)
 
 ```bash
 xcodebuild -project lara.xcodeproj -scheme lara -configuration Release -sdk iphoneos \
   -derivedDataPath /tmp/lara_dd build CODE_SIGNING_ALLOWED=NO
 ```
 
-## 2. Signed device build
+## 2. Package an IPA
+
+```bash
+rm -rf /tmp/lara_pkg && mkdir -p /tmp/lara_pkg/Payload
+cp -R /tmp/lara_dd/Build/Products/Release-iphoneos/lara.app /tmp/lara_pkg/Payload/
+(cd /tmp/lara_pkg && zip -qry /Users/pauyedin/Documents/DirtySlide/lara_port/lara/lara-f2.ipa Payload)
+shasum -a 256 lara-f2.ipa > lara-f2.ipa.sha256
+```
+
+## 3. Verify the built bundle
+
+```bash
+APP=/tmp/lara_dd/Build/Products/Release-iphoneos/lara.app
+plutil -p "$APP/Info.plist" | grep -E 'CFBundleShortVersionString|CFBundleVersion'  # 1.0.19 / 20
+ls "$APP"/{en,zh-Hans,zh-Hant}.lproj/Localizable.strings
+plutil -lint "$APP"/{en,zh-Hans,zh-Hant}.lproj/Localizable.strings
+strings -a "$APP/lara" | grep -c 'Language Changed'    # 1
+strings -a "$APP/lara" | grep -c 'PROFILE SELECTED'    # 1
+```
+
+Localization resources are UTF-8 `Localizable.strings` files compiled by Xcode to binary
+plists in the app bundle. Verify no literal backslash-n issues by converting to JSON with
+`plutil -convert json -o -` and checking values contain no `\\n` text.
+
+## 4. Signed device build
 
 ```bash
 xcodebuild -project lara.xcodeproj -scheme lara -configuration Release -sdk iphoneos \
@@ -31,18 +57,7 @@ xcodebuild -project lara.xcodeproj -scheme lara -configuration Release -sdk ipho
   CODE_SIGN_STYLE=Automatic
 ```
 
-## 3. Package an IPA (optional)
-
-```bash
-rm -rf /tmp/lara_pkg && mkdir -p /tmp/lara_pkg/Payload
-cp -R /tmp/lara_dd_signed/Build/Products/Release-iphoneos/lara.app /tmp/lara_pkg/Payload/
-(cd /tmp/lara_pkg && zip -qry /tmp/lara-f2.ipa Payload)
-```
-
-The upstream `scripts/build_ipa.sh` (ldid + entitlements) and `ipabuild.sh` are retained for
-provenance; the signed `xcodebuild` path above is what was used for device validation.
-
-## 4. Install and launch
+Install and launch:
 
 ```bash
 UDID=<your-device-udid>
@@ -53,7 +68,7 @@ xcrun devicectl device install app --device "$UDID" "$APP"
 xcrun devicectl device process launch --device "$UDID" "$BUNDLE"
 ```
 
-CLI test modes (pass after `--`):
+## 5. CLI test modes (pass after `--`)
 
 ```bash
 # Full data-only smoke: libkrw init + selftest, APFS chown/mode, VFS overwrite,
@@ -66,33 +81,52 @@ xcrun devicectl device process launch --console --terminate-existing \
 xcrun devicectl device process launch --console --terminate-existing \
   --device "$UDID" -- "$BUNDLE" -captest
 
-# Older smoke: ds_run, proc+0x60 read, proc+0x28 write/restore, guard logs,
-# RemoteCall attempt, OTA/ScreenTime, vfsinit, sbxescape, panic (guarded).
-# NOTE: this toggles real OTA/ScreenTime state and runs SBX escape.
+# Remote signed profile fetch/verify/cache (Worker)
 xcrun devicectl device process launch --console --terminate-existing \
-  --device "$UDID" -- "$BUNDLE" -autorun
+  --device "$UDID" -- "$BUNDLE" -profilenet -profilenetonly
 
-# Read-only RC/offset probes (27.0): proc/allproc/thread dumps
+# Local profile signature/validation selftest
+xcrun devicectl device process launch --console --terminate-existing \
+  --device "$UDID" -- "$BUNDLE" -profiletest
+
+# Lifecycle: background teardown + foreground reinit + RemoteCall
+xcrun devicectl device process launch --console --terminate-existing \
+  --device "$UDID" -- "$BUNDLE" -lifetest
+
+# Double Initialize idempotence (exploit → vfs+sbx → fini → run → vfs+sbx)
+xcrun devicectl device process launch --console --terminate-existing \
+  --device "$UDID" -- "$BUNDLE" -doubleinit
+
+# Sequential sysinit smoke (vfs_init then sbx_escape)
+xcrun devicectl device process launch --console --terminate-existing \
+  --device "$UDID" -- "$BUNDLE" -sysinit
+
+# Read-only RC/offset probes
 xcrun devicectl device process launch --console --terminate-existing \
   --device "$UDID" -- "$BUNDLE" -rcdump3
 ```
 
-`-primtest` is the recommended data-only smoke. `-autorun` is the older aggressive path;
-use it with care (it calls `ota_set_disabled(true)` and `screentime_disable(...)` and
-tries a `RemoteCall` on SpringBoard). `-rcprobe`, `-rctest`, `-rcdump2`, `-rcdump3`, `-dump`
-and `-smartio` are diagnostic hooks from the 27.0 offset bring-up.
+`-primtest` is the recommended data-only smoke. `-autorun` is the older aggressive path
+(toggles real OTA/ScreenTime state and attempts RemoteCall); use it with care.
+`-profiletest`, `-profilenet`, `-profilenetbad`, `-profilenetoffline`, `-profileclear` cover
+the signed-profile pipeline.
 
-## 5. What is in the built app
+## 6. What is in the built app
 
 * `f2leak_tpl.hwx` (21-op read template, 294,912 B) and `leak23.hwx` (23-op write template,
-  294,912 B) are copied into the app bundle as resources and patched in memory per load.
-* `libxpf.dylib`, `libgrabkernel2.dylib` and the `lara/lib/choma` sources are retained from
-  upstream; the F2 path does not depend on them at runtime.
-* The Xcode project is a synchronized root group: added `.m`/`.h` files in `lara/` are
-  picked up without `project.pbxproj` edits (the project file was only touched for the IOKit
-  link flag and resource handling).
+  294,912 B) are copied into the app bundle and patched in memory per load using the signed
+  profile `ane_template` and `ane_hwx_cpu_subtype`.
+* `en.lproj`, `zh-Hans.lproj`, `zh-Hant.lproj` contain `Localizable.strings` (English,
+  Simplified Chinese, Traditional Chinese; 735 entries each). English remains the default.
+  Settings → Language can override the app language (stored in `AppleLanguages`; restart
+  lara to apply; removing the override restores system default).
+* No offsets profiles are bundled; the app fetches and caches signed profiles at runtime.
+* `libxpf.dylib`, `libgrabkernel2.dylib` and `lara/lib/choma` sources are retained from
+  upstream for provenance; the F2 path does not depend on them at runtime.
+* The Xcode project is a synchronized root group: added `.m`/`.h`/`.swift`/`.lproj` files in
+  `lara/` are picked up without `project.pbxproj` edits.
 
-## 6. Device safety checklist
+## 7. Device safety checklist
 
 1. Record the panic baseline before each session:
    ```bash
@@ -101,24 +135,32 @@ and `-smartio` are diagnostic hooks from the 27.0 offset bring-up.
    ```
 2. Run one device agent / one app instance at a time.
 3. Start with a lightweight launch; then `-primtest` when you want the SBX/VFS/OTA smoke.
-4. If `krw_init` fails with `-7` after 10 attempts, wait ~30 s and relaunch; if it still
-   fails, reboot. The ANE state can stay dirty after a cancelled or failed run.
+4. If `krw_init` fails with `-7`, wait ~30 s and relaunch; if it still fails, reboot. The
+   ANE state can stay dirty after a cancelled or failed run.
 5. Reboot between full sweeps if you are exercising many model loads; the epoch cap is
    app-side and persists across app restarts.
 6. Any new panic: capture the `.ips`, note the boot slide and `aned` pid, and stop.
 7. OTA/ScreenTime plist edits require a reboot to take effect. Run the SBX escape first so
    the `"/"` read-write extension is active, and verify the plist read/write roundtrip.
 
-## 7. Known build/runtime notes
+## 8. Fork local IPA build (no CI trigger)
 
-* `ipabuild.sh` and `scripts/build_ipa.sh` are upstream scripts; the signed device build
-  used the `xcodebuild` command in section 2.
+```bash
+brew install ldid   # one-time
+./scripts/build_ipa.sh
+# -> build/lara.ipa (ldid-signed with Config/lara.entitlements)
+# -> build/xcodebuild.log
+```
+
+The fork `lara.ipa` (version `1.0.19`, build `20`) is built locally with this script; Xcode
+localization verification above also applies to the archived app.
+
+## 9. Known build/runtime notes
+
+* `ipabuild.sh` and `scripts/build_ipa.sh` are upstream scripts; the `xcodebuild` command
+  above is what release builds use (unsigned Release IPA; re-sign for device installs).
 * Upstream's `DEVELOPMENT_TEAM` value in the Xcode project is not usable for your device;
-  always pass `DEVELOPMENT_TEAM` and `PRODUCT_BUNDLE_IDENTIFIER` on the command line.
-* `*.ipa`, `*.ipa.zip`, `build/`, `__pycache__/` and `.DS_Store` are ignored by this fork's
-  `.gitignore` and are not in the repository.
-* App Decrypt port note: the `>= 27.0` offsets block in `offsets.m` keeps
-  `off_vm_map_header_links_next=0x8` / `off_vm_map_header_nentries=0x20`, while the static
-  24A435 analysis found `0x0` / `0x28`. `vfs.m` walks both `+0x00` and `+0x08`; the decrypt
-  self-test passed on device in `run_62_primtest.log`. If decrypt walks fail, check those
-  two offsets first (the related `laraTERMINUS` port applies `0x0` / `0x28`).
+  pass `DEVELOPMENT_TEAM` and `PRODUCT_BUNDLE_IDENTIFIER` on the command line.
+* `*.ipa`, `*.ipa.zip`, `build/`, `__pycache__/` and `.DS_Store` are ignored by `.gitignore`
+  and are not committed.
+* Profiles are signed per machine/build; never reuse another build's profile.

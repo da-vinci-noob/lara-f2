@@ -41,13 +41,13 @@ struct VarCleanView: View {
     var body: some View {
         List {
             Section("Status") {
-                Text(cleanupok
+                Text(L(cleanupok
                      ? "Cleanup enabled via sandbox escape."
-                     : "Detection only. Escape the sandbox to delete matched paths.")
+                     : "Detection only. Escape the sandbox to delete matched paths."))
                     .foregroundColor(.secondary)
 
                 if let statusmsg, !statusmsg.isEmpty {
-                    Text(statusmsg)
+                    Text(L(statusmsg))
                         .foregroundColor(.secondary)
                         .font(.footnote)
                 }
@@ -105,7 +105,7 @@ struct VarCleanView: View {
                 }
                 .disabled(isrefreshing || isdeleting)
 
-                Button(selectedcount == 0 ? "Select All" : "Clear") {
+                Button(L(selectedcount == 0 ? "Select All" : "Clear")) {
                     toggleselection()
                 }
                 .disabled(!cleanupok || groups.isEmpty || isdeleting)
@@ -125,7 +125,7 @@ struct VarCleanView: View {
                 Task { await deleteselected() }
             }
         } message: {
-            Text("Delete \(selectedcount) matched path\(selectedcount == 1 ? "" : "s")?")
+            Text(LF("Delete %d matched paths?", selectedcount))
         }
     }
 
@@ -153,7 +153,7 @@ struct VarCleanView: View {
             statusmsg = nil
         } else {
             let matchcount = groups.reduce(0) { $0 + $1.items.count }
-            statusmsg = "Found \(matchcount) matched path\(matchcount == 1 ? "" : "s")."
+            statusmsg = LF("Found %d matched paths.", matchcount)
         }
     }
 
@@ -185,9 +185,9 @@ struct VarCleanView: View {
         }
 
         if failures.isEmpty {
-            statusmsg = "Deleted \(deletedcount) path\(deletedcount == 1 ? "" : "s")."
+            statusmsg = LF("Deleted %d paths.", deletedcount)
         } else {
-            statusmsg = "Deleted \(deletedcount) path\(deletedcount == 1 ? "" : "s"), failed \(failures.count)."
+            statusmsg = LF("Deleted %d paths, failed %d.", deletedcount, failures.count)
         }
 
         await refresh()

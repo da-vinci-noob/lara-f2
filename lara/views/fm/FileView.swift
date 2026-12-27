@@ -69,7 +69,7 @@ struct santanderfileview: View {
 
             case let .error(err):
                 ScrollView {
-                    Text(err)
+                    Text(L(err))
                         .font(.system(.body, design: .monospaced))
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding()
@@ -88,7 +88,7 @@ struct santanderfileview: View {
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
                 if caneditfile {
-                    Button(editing ? "Save" : "Edit") {
+                    Button(L(editing ? "Save" : "Edit")) {
                         if editing {
                             save()
                         } else {

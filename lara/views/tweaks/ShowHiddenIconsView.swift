@@ -31,7 +31,7 @@ struct ShowHiddenIconsView: View {
                 HStack {
                     Text("Preference")
                     Spacer()
-                    Text(isEnabled ? "Enabled" : "Disabled")
+                    Text(L(isEnabled ? "Enabled" : "Disabled"))
                         .foregroundColor(isEnabled ? .green : .secondary)
                         .monospaced()
                 }
@@ -108,7 +108,7 @@ struct ShowHiddenIconsView: View {
         .alert("Show Hidden Icons", isPresented: .constant(status != nil)) {
             Button("OK") { status = nil }
         } message: {
-            Text(status ?? "")
+            Text(L(status ?? ""))
         }
         .alert("Rebuild Application State DB?", isPresented: $confirmRebuildDB) {
             Button("Cancel", role: .cancel) {}

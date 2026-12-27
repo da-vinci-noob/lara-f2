@@ -36,7 +36,7 @@ struct CustomView: View {
                     showimport = true
                 }
 
-                Button(isoverwriting ? "Overwriting..." : "Overwrite Target") {
+                Button(L(isoverwriting ? "Overwriting..." : "Overwrite Target")) {
                     guard !isoverwriting else { return }
                     overwrite()
                 }

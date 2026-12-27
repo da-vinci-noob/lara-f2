@@ -49,6 +49,7 @@ struct SettingsView: View {
     @AppStorage("fmRecursiveSearch") private var fmRecursiveSearch: Bool = false
     
     @AppStorage("rcDockUnlimited") private var rcDockUnlimited: Bool = false
+    @AppStorage("appLanguage") private var appLanguage: String = AppLanguage.system.rawValue
     
     var body: some View {
         NavigationStack {
@@ -61,12 +62,30 @@ struct SettingsView: View {
                 Section(header: HeaderLabel(text: "Exploit", icon: "ant")) {
                     Picker("", selection: $selectedMethod) {
                         ForEach(method.allCases, id: \.self) { method in
-                            Text(method.rawValue).tag(method)
+                            Text(L(method.rawValue)).tag(method)
                         }
                     }
                     .pickerStyle(.segmented)
                     
                     NavigationLink("Modify Offsets", destination: OffsetManagementView())
+                }
+                
+                Section(header: HeaderLabel(text: "Language", icon: "globe"), footer: Text("Changes take effect after restarting lara.")) {
+                    Picker("Language", selection: $appLanguage) {
+                        ForEach(AppLanguage.allCases) { lang in
+                            Text(lang.displayName).tag(lang.rawValue)
+                        }
+                    }
+                    .pickerStyle(.menu)
+                    .onChange(of: appLanguage) { newValue in
+                        AppLanguage.apply(newValue)
+                        Alertinator.shared.alert(
+                            title: "Language Changed",
+                            body: "Restart lara to apply the new language.",
+                            showCancel: false,
+                            actionLabel: "OK"
+                        ) {}
+                    }
                 }
                 
                 // kernelcache
@@ -186,7 +205,7 @@ struct SettingsView: View {
                     Toggle("Disable Log Dividers", isOn: $loggerNoBS)
                     Picker("Logs Display", selection: $selectedlogdisplaymode) {
                         ForEach(logsdisplaymode.allCases, id: \.self) { mode in
-                            Text(mode.rawValue).tag(mode)
+                            Text(L(mode.rawValue)).tag(mode)
                         }
                     }
                     .pickerStyle(.menu)
@@ -195,7 +214,7 @@ struct SettingsView: View {
                 Section(header: HeaderLabel(text: "File Manager", icon: "folder"), footer: Text("Display Mode lets you change the way app folders get displayed in the file manager.")) {
                     Picker("Display Mode", selection: $selectedFMAppsDisplayMode) {
                         ForEach(fmAppsDisplayMode.allCases, id: \.self) { mode in
-                            Text(mode.rawValue).tag(mode)
+                            Text(L(mode.rawValue)).tag(mode)
                         }
                     }
                     .pickerStyle(.menu)

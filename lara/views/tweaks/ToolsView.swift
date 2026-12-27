@@ -58,7 +58,7 @@ struct ToolsView: View {
                     
                     Spacer()
                     
-                    Text(isaslr ? "enabled" : "disabled")
+                    Text(L(isaslr ? "enabled" : "disabled"))
                         .foregroundColor(isaslr ? Color.red : Color.green)
                         .monospaced()
                     
@@ -182,7 +182,7 @@ struct ToolsView: View {
             Section {
                 HStack {
                     if showtoken {
-                        Text(mgr.sbxready ? "tkn" : "No Saved Token.")
+                        Text(L(mgr.sbxready ? "tkn" : "No Saved Token."))
                             .foregroundColor(.secondary)
                             .monospaced()
                     } else {
@@ -223,7 +223,7 @@ struct ToolsView: View {
 
                     Picker(" ", selection: $issueclass) {
                         ForEach(tokenclass.allCases) { tokenClass in
-                            Text(tokenClass.label).tag(tokenClass)
+                            Text(L(tokenClass.label)).tag(tokenClass)
                         }
                     }
                     .pickerStyle(.menu)
@@ -257,7 +257,7 @@ struct ToolsView: View {
         .alert("Status", isPresented: .constant(status != nil)) {
                 Button("OK") { status = nil }
             } message: {
-                Text(status ?? "")
+                Text(L(status ?? ""))
             }
         .onAppear {
             if mgr.dsready {

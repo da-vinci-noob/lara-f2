@@ -58,7 +58,7 @@ struct WhitelistView: View {
                 ForEach(files) { f in
                     Section {
                         ScrollView {
-                            Text(contents[f.path] ?? "(not loaded)")
+                            Text(contents[f.path] ?? L("(not loaded)"))
                                 .font(.system(size: 13, design: .monospaced))
                                 .textSelection(.enabled)
                         }
@@ -74,7 +74,7 @@ struct WhitelistView: View {
             .alert("Status", isPresented: .constant(status != nil)) {
                 Button("OK") { status = nil }
             } message: {
-                Text(status ?? "")
+                Text(L(status ?? ""))
             }
             .onAppear {
                 if mgr.sbxready {

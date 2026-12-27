@@ -30,7 +30,7 @@ public struct LinkCreditCell<Icon: View>: View {
                 VStack(alignment: .leading) {
                     Text(name)
                         .fontWeight(.semibold)
-                    Text(description)
+                    Text(L(description))
                         .multilineTextAlignment(.leading)
                         .font(.subheadline)
                 }

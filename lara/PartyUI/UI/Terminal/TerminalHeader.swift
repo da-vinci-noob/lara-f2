@@ -32,12 +32,12 @@ public struct TerminalHeader: View {
                         .frame(width: 22, height: 22, alignment: .center)
                         .offset(y: 0.5)
                 }
-                Text(text)
+                Text(L(text))
                     .fontWeight(.medium)
                     .lineLimit(1)
             }
             if !context.isEmpty {
-                Text(context)
+                Text(L(context))
                     .foregroundStyle(.secondary)
                     .font(.subheadline)
                     .lineLimit(2)

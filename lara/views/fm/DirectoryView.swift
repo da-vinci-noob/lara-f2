@@ -141,7 +141,7 @@ struct santanderdirview: View {
                 }
             } else if model.shownitems.isEmpty {
                 Section {
-                    Text(model.emptymsg ?? "Directory is empty.")
+                    Text(L(model.emptymsg ?? "Directory is empty."))
                         .foregroundColor(.secondary)
                 }
             } else {
@@ -344,7 +344,7 @@ struct santanderdirview: View {
                 delitem = nil
             }
         } message: {
-            Text("Delete \(delitem?.name ?? "item")?")
+            Text(LF("Delete %@?", delitem?.name ?? L("item")))
         }
         .sheet(item: $infoitem) { entry in
             infosheetcontent(entry: entry)

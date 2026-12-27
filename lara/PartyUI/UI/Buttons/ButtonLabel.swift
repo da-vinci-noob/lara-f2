@@ -28,7 +28,7 @@ public struct ButtonLabel: View {
             } else {
                 Image(systemName: icon)
             }
-            Text(text)
+            Text(L(text))
         }
         .fontWeight(.medium)
     }

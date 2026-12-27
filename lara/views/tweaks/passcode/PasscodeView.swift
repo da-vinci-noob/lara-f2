@@ -190,7 +190,7 @@ struct PasscodeView: View {
                     if passcodeThemeManager.isApplying {
                         VStack(spacing: 10) {
                             ProgressView(value: passcodeThemeManager.progress, total: 1.0)
-                            Text(passcodeThemeManager.message)
+                            Text(L(passcodeThemeManager.message))
                                 .font(.footnote)
                                 .foregroundStyle(.secondary)
                         }
@@ -217,7 +217,7 @@ struct PasscodeView: View {
                     }
                     .disabled(selectedKeys.isEmpty || processing || passcodeThemeManager.isApplying)
                     if !statusMessage.isEmpty {
-                        Text(statusMessage)
+                        Text(L(statusMessage))
                             .foregroundColor(statusMessage.contains("Error") ? .red : .green)
                             .font(.footnote)
                     }
@@ -258,7 +258,7 @@ struct PasscodeView: View {
             guard let url = urls.first else { return }
             importPassthmFile(url: url)
         case .failure(let error):
-            statusMessage = "Error: \(error.localizedDescription)"
+            statusMessage = LF("Error: %@", error.localizedDescription)
         }
     }
     
@@ -294,12 +294,12 @@ struct PasscodeView: View {
                         selectedKeys[keyId] = imageData
                     }
                     processing = false
-                    statusMessage = "Imported \(extractedKeys.count) key(s)"
+                    statusMessage = LF("Imported %d key(s)", extractedKeys.count)
                 }
             } catch {
                 DispatchQueue.main.async {
                     processing = false
-                    statusMessage = "Error: \(error.localizedDescription)"
+                    statusMessage = LF("Error: %@", error.localizedDescription)
                 }
             }
         }
@@ -470,7 +470,7 @@ struct PasscodeView: View {
 
                     DispatchQueue.main.async {
                         passcodeThemeManager.progress = Double(index) / total
-                        passcodeThemeManager.message = "applying \(keyId)"
+                        passcodeThemeManager.message = LF("applying %@", keyId)
                     }
 
                     if matched.isEmpty {
@@ -498,10 +498,10 @@ struct PasscodeView: View {
 
                 if failCount == 0 {
                     passcodeThemeManager.message = "Done"
-                    statusMessage = "applied \(successCount) file(s)"
+                    statusMessage = LF("applied %d file(s)", successCount)
                 } else {
-                    passcodeThemeManager.message = "Completed with errors"
-                    statusMessage = "applied \(successCount), failed \(failCount)\n\n\(errors.joined(separator: "\n"))"
+                    passcodeThemeManager.message = L("Completed with errors")
+                    statusMessage = LF("applied %d, failed %d", successCount, failCount) + "\n\n" + errors.joined(separator: "\n")
                 }
             }
         }
@@ -556,7 +556,7 @@ struct PasscodeView: View {
             } catch {
                 DispatchQueue.main.async {
                     processing = false
-                    statusMessage = "Error: \(error.localizedDescription)"
+                    statusMessage = LF("Error: %@", error.localizedDescription)
                 }
             }
         }

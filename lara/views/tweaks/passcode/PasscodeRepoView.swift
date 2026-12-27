@@ -56,7 +56,7 @@ struct PasscodeRepoView: View {
                             if repo.isLoading {
                                 ProgressView()
                             } else if let error = repo.error {
-                                Text(error)
+                                Text(L(error))
                                     .font(.caption)
                                     .foregroundColor(.orange)
                                     .lineLimit(1)

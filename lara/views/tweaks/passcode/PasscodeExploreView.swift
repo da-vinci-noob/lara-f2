@@ -69,7 +69,7 @@ struct PasscodeExploreView: View {
         .searchable(text: $searchTerm, prompt: "Search themes or authors")
         .refreshable { await gallery.loadThemes(forceRefresh: true) }
         .task { if gallery.themes.isEmpty { await gallery.loadThemes() } }
-        .alert("Passcode Themes", isPresented: Binding(get: { alertMessage != nil }, set: { if !$0 { alertMessage = nil } })) { Button("OK", role: .cancel) {} } message: { Text(alertMessage ?? "") }
+        .alert("Passcode Themes", isPresented: Binding(get: { alertMessage != nil }, set: { if !$0 { alertMessage = nil } })) { Button("OK", role: .cancel) {} } message: { Text(L(alertMessage ?? "")) }
     }
 
     private var loadingView: some View {
@@ -87,7 +87,7 @@ struct PasscodeExploreView: View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Could not load themes.")
                 .font(.headline)
-            Text(message)
+            Text(L(message))
                 .font(.footnote)
                 .foregroundStyle(.secondary)
             Button("Retry") { Task { await gallery.loadThemes(forceRefresh: true) } }

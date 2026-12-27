@@ -58,7 +58,7 @@ struct JitView: View {
 
                 Section {
                     if filteredprocs.isEmpty {
-                        Text(query.isEmpty ? "No apps found." : "No matches.")
+                        Text(L(query.isEmpty ? "No apps found." : "No matches."))
                             .foregroundColor(.secondary)
                     } else {
                         ForEach(filteredprocs) { proc in

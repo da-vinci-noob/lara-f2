@@ -20,7 +20,7 @@ public struct ThemedHeaderLabel: View {
         HStack {
             Image(systemName: icon)
                 .frame(width: 24, alignment: .center)
-            Text(text)
+            Text(L(text))
         }
         .fontWeight(.medium)
         .opacity(0.6)
