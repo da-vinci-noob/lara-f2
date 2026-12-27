@@ -3,8 +3,8 @@
   <h1>lara-f2</h1>
   <p><b>Profile-driven ANE F2 plane-ID kernel R/W customization toolbox.</b><br>
   iOS 27.0 - 27.2.1</p>
-  <p><b>Fork release v1.0.32-ios27 (33)</b> — merged upstream v1.0.31.
-  <a href="https://github.com/da-vinci-noob/lara-f2/releases/tag/v1.0.32-ios27"><code>lara.ipa</code></a> ·
+  <p><b>Fork release v1.0.33-ios27 (34)</b> — merged upstream v1.0.31.
+  <a href="https://github.com/da-vinci-noob/lara-f2/releases/tag/v1.0.33-ios27"><code>lara.ipa</code></a> ·
   <a href="https://github.com/da-vinci-noob/lara-f2/releases">All forks</a> ·
   <a href="https://github.com/Ping-2o/lara-f2/releases">Upstream releases</a> ·
   <a href="https://github.com/Ping-2o/lara-f2/issues">Issues</a>
@@ -116,12 +116,13 @@ Deep dives:
 * MobileGestalt editor, SystemColor Patcher, Show Hidden Icons, App Decrypt, JIT Enabler
 * 3 App Bypass, Unblacklist, VarClean, Custom Overwrite, OTA Updates, Screen Time, Extra Tools
 * DarkBoard (experimental, marked Broken/disabled)
-* **Fork v1.0.32 additions** — merged upstream v1.0.31 (profile/carrier/RemoteCall/PTOV/
-  Cyanide/Fluidity/Cylinder fixes) plus: bundled Chalkboard SE font (system-font-patched
-  TTF from Chalkboard SE Regular, auto-imported into Font Overwrite), Font Overwrite uses
-  upstream backup/verify/font-cache-flush, and Respring kills SpringBoard over RemoteCall
-  (fallback WebKit overlay) instead of the WebKit memory-pressure overlay that left apps
-  black after font changes. Test flags: `-tweakstest`, `-rctall`, `-rctgrid`, `-lifetest`.
+* **Fork v1.0.33 additions** — merged upstream v1.0.31 (profile/carrier/RemoteCall/PTOV/
+  Cyanide/Fluidity/Cylinder fixes) plus: bundled Chalkboard SE font (SFUI-based TTF
+  patched with Chalkboard SE Regular outlines and system-font names, auto-imported into
+  Font Overwrite), upstream backup/verify made tolerant of VFS zero-tail writes on the
+  read-only system volume, and Respring kills fontservicesd + SpringBoard over RemoteCall
+  (WebKit fallback) so font changes apply live without black apps. Test flags:
+  `-tweakstest`, `-rctall`, `-rctgrid`, `-lifetest`, `-fonttest`.
 
 ### Localization (new in v1.0.17)
 

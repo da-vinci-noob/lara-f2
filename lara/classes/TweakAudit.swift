@@ -113,7 +113,7 @@ func runTweakAudit() {
         let result = FontOverwriteSafety.backupAndOverwrite(mgr: mgr, target: fontPath, sourceURL: chalkURL)
         let chalkData = readData(chalkURL.path) ?? Data()
         let after = readData(fontPath) ?? Data()
-        let swapped = after.count == chalkData.count && after == chalkData
+        let swapped = after.count >= chalkData.count && after.prefix(chalkData.count) == chalkData
         let restoredResult = FontOverwriteSafety.restore(mgr: mgr, target: fontPath)
         let restored = readData(fontPath) == fontData
         check("font_overwrite_chalkboard", result.ok && swapped && restoredResult.ok && restored,

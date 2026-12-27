@@ -291,6 +291,20 @@ final class laramgr: ObservableObject {
         )
         logmsg("(respring) remote getpid=\(pid)")
         guard pid > 0 else { return false }
+        let fontPid = ds_pid_by_name("fontservicesd")
+        if fontPid > 0 {
+            var fargs: [UInt64] = [UInt64(fontPid), 9]
+            let fk = fargs.withUnsafeMutableBufferPointer { buffer -> UInt in
+                proc.doStable(
+                    withTimeout: 80,
+                    functionName: UnsafeMutablePointer(mutating: "kill"),
+                    functionPointer: killPtr,
+                    args: buffer.baseAddress,
+                    argCount: 2
+                )
+            }
+            logmsg("(respring) remote kill(fontservicesd=\(fontPid), SIGKILL)=\(fk)")
+        }
         var args: [UInt64] = [UInt64(pid), 9]
         let ret = args.withUnsafeMutableBufferPointer { buffer -> UInt in
             proc.doStable(

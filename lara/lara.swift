@@ -218,6 +218,24 @@ struct lara: App {
                                     DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { exit(1) }
                                     return
                                 }
+                                if CommandLine.arguments.contains("-fonttest") && success {
+                                    let vr = vfs_init()
+                                    let sr = sbx_escape(ds_get_our_proc())
+                                    mgr.vfsready = (vr == 0 && vfs_isready())
+                                    mgr.sbxready = (sr == 0)
+                                    if let url = Bundle.main.url(forResource: "ChalkboardSE", withExtension: "ttf") {
+                                        let r = FontOverwriteSafety.backupAndOverwrite(mgr: mgr, target: laramgr.fontpath, sourceURL: url)
+                                        print("[fonttest] vfs=\(vr) sbx=\(sr) apply=\(r.ok) \(r.message)")
+                                    } else {
+                                        print("[fonttest] missing bundled ChalkboardSE.ttf")
+                                    }
+                                    fflush(stdout)
+                                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
+                                        mgr.respring()
+                                    }
+                                    DispatchQueue.main.asyncAfter(deadline: .now() + 10.0) { exit(0) }
+                                    return
+                                }
                                 if CommandLine.arguments.contains("-tweakstest") && success {
                                     runTweakAudit()
                                     fflush(stdout)
