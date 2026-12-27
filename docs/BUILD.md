@@ -1,7 +1,8 @@
 # Build, sign, install, and run
 
-> Target: `iPhone17,5` (iPhone 16e), iOS 27.0 RC `24A435` only. `isunsupported.swift`
-> rejects other iOS 27 builds and other machines.
+> Targets: `iPhone17,5` (iPhone 16e) / iOS 27.0 RC `24A435` and `iPhone14,3` (iPhone 13 Pro
+> Max) / iOS 27.0.1 `24A446`. Offset profiles are selected by `hw.machine` + `kern.osversion`
+> (`lara_profile_supported`); unknown builds fail closed.
 
 ## Requirements
 

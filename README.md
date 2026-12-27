@@ -2,7 +2,8 @@
   <img src="lara.png" alt="lara" width="180">
   <h1>lara — ANE F2 fork</h1>
   <p><b>lara customization toolbox, ported to our ANE F2 plane-ID kernel R/W exploit.</b><br>
-  iPhone 16e (<code>iPhone17,5</code>) · iOS 27.0 RC <code>24A435</code> · libkrw F2 backend · data-only post-exploit SBX/VFS</p>
+  iPhone 16e (<code>iPhone17,5</code>) · iOS 27.0 RC <code>24A435</code> · iPhone 13 Pro Max (<code>iPhone14,3</code>) · iOS 27.0.1 <code>24A446</code><br>
+  libkrw F2 backend · data-only post-exploit SBX/VFS · SpringBoard RemoteCall tweaks</p>
   <p><b>Release v1.0.8</b> — signed IPA: <a href="https://github.com/Ping-2o/lara-f2/releases/tag/v1.0.8"><code>lara-f2.ipa</code></a></p>
   <p>
     <a href="#exploitation">Exploitation</a> •
@@ -27,8 +28,8 @@
 **lara** (upstream: [rooootdev/lara](https://github.com/rooootdev/lara)) is a customization
 toolbox that originally shipped with a different kernel exploit. **This fork replaces that
 exploit path entirely** with our device-proven **ANE F2 plane-ID** kernel R/W chain on the iPhone 16e
-(`iPhone17,5`) / iOS 27.0 RC (`24A435`), exposed through our **libkrw** backend
-(`lara/kexploit/libkrw.m` + `f2leak_tpl.hwx` / `leak23.hwx`).
+(`iPhone17,5`) / iOS 27.0 RC (`24A435`) and iPhone 13 Pro Max (`iPhone14,3`) / iOS 27.0.1 (`24A446`),
+exposed through our **libkrw** backend (`lara/kexploit/libkrw.m` + `f2leak_tpl.hwx` / `leak23.hwx`).
 
 Concretely:
 
@@ -52,6 +53,14 @@ Concretely:
   thread, kernel-authorized TRO swap, JOP-disable exception replies, target-alive checks,
   and 27.0 `vm_map` tagged-pointer + `VM_OBJECT_NULL` auto-fault remote read/write — see
   [docs/REMOTECALL.md](docs/REMOTECALL.md).
+* **SpringBoard tweaks verified on iPhone14,3 / 24A446**: 5-column dock
+  (`set_dock_icon_count` disables auto-fit, sets dock `gridSize` + portrait columns and
+  verifies `maximumIconCount`), Floating Dock (iOS 27
+  `SBFloatingDockController initWithWindowScene:homeScreenContextProvider:applicationController:`
+  invoked on SpringBoard's main thread via `NSInvocation`, then presented with the stock
+  dock container hidden), and Hide Icon Labels (`SBIconView allowsLabelArea` swizzle +
+  recursive view walk). Test flags: `-rctwice`, `-rctfloating`, `-rcthide`, `-rctmethods`,
+  `-rctonce`, `-rcttarget SpringBoard`.
 * **Lifecycle**: background/respring tears down the socket carrier and RemoteCall
   synchronously and re-initializes cleanly on foreground; the respring overlay is one-shot
   — see [docs/LIFECYCLE_FIX.md](docs/LIFECYCLE_FIX.md).
@@ -91,15 +100,17 @@ not include the Terminus `terminus/` sources or profile tooling. See
 | **OS** | iOS 27.0 RC `24A435` (kernel `xnu-13432.2.10~2/RELEASE_ARM64_T8140`) |
 | **Kernelcache** | `81809bdf30bd19ef61fee53345621cb171a34c7dafcc7ab122cd5ff67e1ac672` (fileset) |
 | **ANE kext** | `com.apple.driver.AppleH16ANEInterface` `b951012f230a799cd6c415187d8ceaa29615398980b9a3c6a5c5670afd17d27b` |
-| **Gate** | `isunsupported.swift`: iOS 27.0.0 only on `iPhone17,5`; offsets `>= 27.0` block |
+| **Gate** | signed offsets profile for `hw.machine` + `kern.osversion` (`lara_profile_supported`) |
 | **Bug status** | ANE plane-ID bug fixed in 27.3 beta 1 (`24C5037i`); CVE-2026-132412 fixed in 27.2 — both live on 24A435 |
 | **Primitive** | Data-only arbitrary 64-bit kernel read/write (RW zones only) |
+| **Also verified** | iPhone 13 Pro Max (`iPhone14,3`, A15) / iOS 27.0.1 `24A446`, kernel `xnu-13432.2.10~2/RELEASE_ARM64_T8110`; cached signed profile `iPhone14,3-24A446` (`va_bits=39`, `slide_pin=4`) |
 
-`isunsupported.swift` gates the exploit run to `iPhone17,5` / iOS `27.0.0`; iOS 16–26
-paths are upstream-only. Bundled offsets profiles cover five builds (24A435, 24A437,
-24B115, 24B156, 24C69, all 68/68) and are selected by `hw.machine` + `kern.osversion`;
-signed remote profiles can update the cache via `lara-f2.pages.dev`. Unknown/incomplete
-builds fail closed, and the app never guesses offsets.
+Offsets profiles are selected by `hw.machine` + `kern.osversion`; iOS 16–26 paths are
+upstream-only. Bundled profiles cover five iPhone17,5 builds (24A435, 24A437, 24B115,
+24B156, 24C69, all 68/68), and the verified iPhone14,3 build loads signed
+`iPhone14,3-24A446` (`PROFILE SELECTED source=cached-signed machine=iPhone14,3 build=24A446
+va_bits=39 slide_pin=4`). Signed remote profiles can update the cache via
+`lara-f2.pages.dev`. Unknown/incomplete builds fail closed, and the app never guesses offsets.
 
 ---
 
@@ -133,7 +144,11 @@ xcrun devicectl device process launch --console --terminate-existing \
 ```
 
 See [docs/BUILD.md](docs/BUILD.md) for packaging, the CLI modes (`-primtest`, `-captest`,
-`-autorun`, `-rcdump3`), and the device safety checklist.
+`-autorun`, `-rcdump3`, `-rctwice`, `-rctfloating`, `-rcthide`), and the device safety checklist.
+
+**CI / IPA builds**: `.github/workflows/build.yml` runs `scripts/build_ipa.sh` on pushes to
+`main`, pull requests, and manual dispatch. It uploads `build/lara.ipa` as `lara-ipa` for
+PRs and `release-ipa` for `main`, and updates the `nightly` release on `main`.
 
 ---
 
@@ -720,6 +735,15 @@ roundtrip on your device after running the SBX escape.
 
 All on the 24A435 device (`iPhone17,5`); panics are counted from `systemCrashLogs`.
 
+### iPhone14,3 / 24A446 (iPhone 13 Pro Max, A15)
+
+- Profile: cached signed `iPhone14,3-24A446.signed.v4.json` (`va_bits=39 slide_pin=4`); `ds_run` and libkrw selftest PASS.
+- RemoteCall: init on SpringBoard pid 37 PASS; remote `getpid=37`; two sequential sessions PASS.
+- Dock: `gridSize 0x10004 -> 0x10005 (readback 0x10005)`, `portraitColumns -> 5`, `maximumIconCount=5`, `set_dock_icon_count=0`; screenshot shows the expanded 5-slot dock.
+- Floating Dock: controller created via main-thread `NSInvocation`, `presented=1`, `floatingDockWindow` non-NULL, stock dock container `hidden=1`, `enable_floating_dock=0`.
+- Hide Icon Labels: `Initial hidden labels: 24`; `allowsLabelArea` and `setAllowsLabelArea:` swizzled; `hide_icon_labels=24`.
+- End-to-end: `[rctwice] result=0`, SpringBoard pid 37 alive, `[libkrw] SOCKET_CARRIER DEINIT PASS`.
+
 | Run | Slide | Result |
 |---|---|---|
 | `run7_console.log` | `0x45a20000` | libkrw pin 86 loops/12 hits, `C=0x39400`, selftest PASS, `proc+0x60` pid=804, `proc+0x28` write/restore PASS, panics 22==22 |
@@ -755,8 +779,9 @@ lara/
     pe/apfs.m                   APFS chown/mode
     decrypt.h/.m, TaskRop/vm.*  App Decrypt + vm_map_copy rewrite
     ota.m, screentime.m         disabled.plist via VFS (no RemoteCall)
-    TaskRop/RemoteCall.*        ported RemoteCall (thread_ro writes guarded/removed)
-    rctest.h/.m                 read-only RC probe/dump helpers
+    TaskRop/RemoteCall.*        ported RemoteCall (synthetic worker, main-thread NSInvocation helper)
+    pe/rc.m                     RemoteCall tweaks: dock columns, floating dock, hide icon labels
+    rctest.h/.m                 RC probe/tweak test modes (-rctwice, -rctfloating, -rcthide, -rctmethods, -rctonce)
   classes/laramgr.swift         UI manager: exploit run, VFS/SBX/OTA/ScreenTime/guards
   lara.swift                    app entry + CLI test modes (-primtest, -captest, -autorun, ...)
   views/, PartyUI/, funcs/, ... lara UI and helpers (upstream)
