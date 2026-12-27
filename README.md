@@ -150,6 +150,15 @@ See [docs/BUILD.md](docs/BUILD.md) for packaging, the CLI modes (`-primtest`, `-
 `main`, pull requests, and manual dispatch. It uploads `build/lara.ipa` as `lara-ipa` for
 PRs and `release-ipa` for `main`, and updates the `nightly` release on `main`.
 
+To build the IPA locally:
+
+```bash
+brew install ldid   # one-time
+./scripts/build_ipa.sh
+# -> build/lara.ipa (unsigned, ldid-signed with Config/lara.entitlements)
+# -> build/xcodebuild.log
+```
+
 ---
 
 ## Exploitation
