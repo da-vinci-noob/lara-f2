@@ -99,7 +99,7 @@ struct lara: App {
                 IconThemeFixupView()
             }
             .onAppear {
-                let isAutorun = CommandLine.arguments.contains("-autorun") || CommandLine.arguments.contains("-primtest") || CommandLine.arguments.contains("-rcprobe") || CommandLine.arguments.contains("-rctest") || CommandLine.arguments.contains("-rcdump2") || CommandLine.arguments.contains("-rcdump3") || CommandLine.arguments.contains("-lifetest")
+                let isAutorun = CommandLine.arguments.contains("-autorun") || CommandLine.arguments.contains("-primtest") || CommandLine.arguments.contains("-rcprobe") || CommandLine.arguments.contains("-rctest") || CommandLine.arguments.contains("-rctwice") || CommandLine.arguments.contains("-rcdump2") || CommandLine.arguments.contains("-rcdump3") || CommandLine.arguments.contains("-lifetest")
                 gAutorunMode = isAutorun
                 if isAutorun {
                     let docsPath = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first!.path
@@ -219,6 +219,24 @@ struct lara: App {
                                     }
                                     let r = target.withCString { lara_rctest($0) }
                                     print("[rctest] result=\(r)")
+                                    fflush(stdout)
+                                    DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { exit(0) }
+                                    return
+                                }
+                                if CommandLine.arguments.contains("-rctwice") && success {
+                                    var target = "SpringBoard"
+                                    if let i = CommandLine.arguments.firstIndex(of: "-rctarget"), i + 1 < CommandLine.arguments.count {
+                                        target = CommandLine.arguments[i + 1]
+                                    }
+                                    let killSB = CommandLine.arguments.contains("-rctkill") ? Int32(1) : Int32(0)
+                                    let reenter = CommandLine.arguments.contains("-rcreenter") ? Int32(1) : Int32(0)
+                                    var testMode: Int32 = 0
+                                    if CommandLine.arguments.contains("-rctfloating") { testMode |= 1 }
+                                    if CommandLine.arguments.contains("-rcthide") { testMode |= 2 }
+                                    if CommandLine.arguments.contains("-rctmethods") { testMode |= 4 }
+                                    if CommandLine.arguments.contains("-rctonce") { testMode |= 8 }
+                                    let r = target.withCString { lara_rctest2($0, killSB, reenter, testMode) }
+                                    print("[rctwice] result=\(r)")
                                     fflush(stdout)
                                     DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { exit(0) }
                                     return
