@@ -6,7 +6,6 @@
 //
 
 import SwiftUI
-import Darwin
 
 struct WhitelistView: View {
     @ObservedObject private var mgr = laramgr.shared

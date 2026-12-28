@@ -116,13 +116,14 @@ Deep dives:
 * MobileGestalt editor, SystemColor Patcher, Show Hidden Icons, App Decrypt, JIT Enabler
 * 3 App Bypass, Unblacklist, VarClean, Custom Overwrite, OTA Updates, Screen Time, Extra Tools
 * DarkBoard (experimental, marked Broken/disabled)
-* **Fork v1.0.33 additions** — merged upstream v1.0.31 (profile/carrier/RemoteCall/PTOV/
-  Cyanide/Fluidity/Cylinder fixes) plus: bundled Chalkboard SE font (SFUI-based TTF
-  patched with Chalkboard SE Regular outlines and system-font names, auto-imported into
-  Font Overwrite), upstream backup/verify made tolerant of VFS zero-tail writes on the
-  read-only system volume, and Respring kills fontservicesd + SpringBoard over RemoteCall
-  (WebKit fallback) so font changes apply live without black apps. Test flags:
-  `-tweakstest`, `-rctall`, `-rctgrid`, `-lifetest`, `-fonttest`.
+* Tweak Loader — in-app recipe editor/import/export, tweak preview, and SnowBoard 2.0 icon/theme compatibility ([docs/TWEAK_LOADER.md](docs/TWEAK_LOADER.md))
+* **Fork additions** — merged upstream v1.1.0a (Terminus templates, ANE-direct runtime,
+  profile/carrier/RemoteCall/PTOV/MTE/Cyanide/Fluidity/Cylinder fixes) plus: bundled
+  Chalkboard SE font (SFUI-based TTF patched with Chalkboard SE Regular outlines and
+  system-font names, auto-imported into Font Overwrite), upstream backup/verify made
+  tolerant of VFS zero-tail writes on the read-only system volume, and Respring kills
+  fontservicesd + SpringBoard over RemoteCall (WebKit fallback) so font changes apply live
+  without black apps. Test flags: `-tweakstest`, `-rctall`, `-rctgrid`, `-lifetest`, `-fonttest`.
 
 ### Localization (new in v1.0.17)
 
@@ -303,3 +304,6 @@ before use — profiles are signed per `machine` + `build` and must never be ass
 If you are an Apple security engineer or a researcher coordinating disclosure, the artifacts
 in this repository (instruction offsets, model templates, and device receipts summarized in
 the docs) are intended to make every claim checkable.
+
+## v1.1.0a alpha pre-release
+This pre-release wires the Terminus-derived ANE-direct runtime selection/bulk-session bookkeeping/zero-max-exact helpers, bundles and verifies all 18 sealed Terminus template families, enforces profile structural invariants, and keeps RemoteCall/MTE/socket/vnode stability fixes. It is an alpha preview: full Terminus host_statistics64 copyout relay and dual-cache ANE-direct carriers are still not executed, and MTE hardware runtime is unverified. See `slopius/177_v110a_prerelease.md` and `slopius/phase31/receipts/release_notes_v1.1.0a.md`.

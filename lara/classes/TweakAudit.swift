@@ -33,7 +33,7 @@ func runTweakAudit() {
     check("sbx_escape", mgr.sbxready)
 
     // ---------------------------------------------------------------- plist toggles
-    let gpPath = gpCurrentPath
+    let gpPath = PrefDomain.globalPreferences.path
     if let gpOrig = readData(gpPath),
        let gpDict = try? NSMutableDictionary(contentsOf: URL(fileURLWithPath: gpPath), error: ()) {
         check("globalprefs_read", true, "bytes=\(gpOrig.count)")
