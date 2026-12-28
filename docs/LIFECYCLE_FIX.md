@@ -83,3 +83,31 @@ app was killed while the socket-carrier KRW was active, the kernel could also pa
   concurrent global-queue tasks against RemoteCall's single synthetic target thread.
   `rc_term_session_call` is now serialized with a mutex; `-rctparallel` (two pthreads ×
   20 calls each) completed `labels_ok=20 dock_ok=20` with no new SpringBoard crash.
+- `-lifetest` background/foreground cycles: `scene inactive` → `perform teardown begin` →
+  `cleanupQueue: destroy remote call done` → `ds_fini` → `SOCKET_CARRIER DEINIT PASS
+  queue_restored=1` → `scene active` → `SLIDE_CACHE HIT/VERIFIED` → `SOCKET_CARRIER ACTIVE`
+  → RemoteCall synthetic switch success. SpringBoard pid stayed stable (`37`).
+- Respring test path: `mgr.respring()` runs the same synchronous teardown before showing
+  the overlay; overlay is one-shot and auto-cleared.
+- Final device state after reboot: iOS 27.0 (24A435), booted/unlocked, no new kernel
+  panic (panic count 52; latest is the earlier temporary diagnostic panic 52).
+
+
+## Additional carrier hardening
+
+- The socket carrier is now guarded by a recursive mutex. Carrier setup,
+  teardown, reads and writes cannot interleave, so lifecycle suspension on the
+  cleanup queue cannot close fds/unmap the shared page while exploit
+  initialization or a RemoteCall worker is still using it.
+- Background suspension also sets a carrier-suspended flag. A concurrent
+  `krw_init` that reaches socket setup while backgrounded is refused and
+  continues on the ANE backend instead of activating a carrier the system may
+  kill. Foreground clears the flag; if exploit init finished on ANE or setup
+  was skipped, the carrier is restored once (via the `SceneResume` grant) after
+  the app is active.
+- Status-port session identity now reads the shared CHRemote session's pid and
+  monotonic process generation, so a same-SpringBoard background/foreground
+  handoff preserves valid identity and a respawn invalidates stale pointers.
+- Graceful termination (`willTerminate`) requests cancellation and waits up to
+  two seconds for an in-flight `ds_run()` to exit before `ds_fini()`/`krw_fini()`
+  runs on the cleanup queue, avoiding an ANE teardown race.

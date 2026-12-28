@@ -116,9 +116,9 @@ Deep dives:
 * MobileGestalt editor, SystemColor Patcher, Show Hidden Icons, App Decrypt, JIT Enabler
 * 3 App Bypass, Unblacklist, VarClean, Custom Overwrite, OTA Updates, Screen Time, Extra Tools
 * DarkBoard (experimental, marked Broken/disabled)
-* Tweak Loader — in-app recipe editor/import/export, tweak preview, and SnowBoard 2.0 icon/theme compatibility ([docs/TWEAK_LOADER.md](docs/TWEAK_LOADER.md))
-* **Fork additions** — merged upstream v1.1.0a (Terminus templates, ANE-direct runtime,
-  profile/carrier/RemoteCall/PTOV/MTE/Cyanide/Fluidity/Cylinder fixes) plus: bundled
+* [Tweak Loader](docs/TWEAK_LOADER.md) — edit and preview recipes, apply Home Layout, SBCustomizer, Gravity Lite, Snow, IconBounce and static Cylinder effects, and copy or apply SnowBoard Lite themes.
+* **Fork additions** — merged upstream v1.1.3 (real Terminus runtime, dynamic HWX/target
+  resolution, MTE/RemoteCall/SBX fixes) plus: bundled
   Chalkboard SE font (SFUI-based TTF patched with Chalkboard SE Regular outlines and
   system-font names, auto-imported into Font Overwrite), upstream backup/verify made
   tolerant of VFS zero-tail writes on the read-only system volume, and Respring kills
@@ -307,3 +307,6 @@ the docs) are intended to make every claim checkable.
 
 ## v1.1.0a alpha pre-release
 This pre-release wires the Terminus-derived ANE-direct runtime selection/bulk-session bookkeeping/zero-max-exact helpers, bundles and verifies all 18 sealed Terminus template families, enforces profile structural invariants, and keeps RemoteCall/MTE/socket/vnode stability fixes. It is an alpha preview: full Terminus host_statistics64 copyout relay and dual-cache ANE-direct carriers are still not executed, and MTE hardware runtime is unverified. See `slopius/177_v110a_prerelease.md` and `slopius/phase31/receipts/release_notes_v1.1.0a.md`.
+
+## v1.1.0 final release
+v1.1.0 merges the real Terminus runtime backend (`lara/kexploit/terminus_runtime/`, GPL-3.0 — see NOTICE_Terminus.txt / LICENSE_Terminus_GPL-3.0.txt), the Tweak Loader v1.1.0a update (PR #200), and the PR batch #169/#171/#173/#174/#175/#176/#177/#179/#192. On 24A435 the default path runs the Terminus runtime with socket carrier and acknowledged bulk setup reads (proc walk 64 ms, bulk reads=77, ack polls=51, NSBar/RemoteCall pass). MTE/A18/A19 runtime remains unverified locally; see slopius/179_today_issues_v110.md for fixed vs retest-needed issues.

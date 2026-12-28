@@ -31,16 +31,25 @@ struct dirtyZeroView: View {
         }
     }
     
+
+    private func dirtyZeroCompatible(_ tweak: ZeroTweak, _ ver: Double) -> Bool {
+        if ver >= tweak.minSupportedVersion && ver <= tweak.maxSupportedVersion { return true }
+        // iOS 27 reuses the iOS 26 material/catalog paths; treat 26.9 max as
+        // compatible with 27.x so supported tweaks are not hidden (#186).
+        if ver >= 27.0 && ver < 28.0 && tweak.maxSupportedVersion >= 26.0 && tweak.maxSupportedVersion < 27.0 { return true }
+        return false
+    }
+
     private var ListedTweaksSection: some View {
         let ver = doubleSystemVersion()
         return ForEach($tweakArray) { $section in
             let visible = section.tweaks.filter {
-                (ver >= $0.minSupportedVersion && ver <= $0.maxSupportedVersion) || weonadebugbuild_pjbweouttahereexclamationmark
+                dirtyZeroCompatible($0, ver) || weonadebugbuild_pjbweouttahereexclamationmark
             }
             if !visible.isEmpty && ((section.name == "Risky Tweaks" && enableRiskyTweaks) || section.name != "Risky Tweaks") {
                 DisclosureGroup(isExpanded: $section.isExpanded) {
                     ForEach($section.tweaks) { $tweak in
-                        if (ver >= tweak.minSupportedVersion && ver <= tweak.maxSupportedVersion) || weonadebugbuild_pjbweouttahereexclamationmark {
+                        if dirtyZeroCompatible(tweak, ver) || weonadebugbuild_pjbweouttahereexclamationmark {
                             PlainToggle(text: tweak.name, icon: tweak.icon, isOn: $tweak.isOn)
                         }
                     }
