@@ -3,8 +3,8 @@
   <h1>lara-f2</h1>
   <p><b>Profile-driven ANE F2 plane-ID kernel R/W customization toolbox.</b><br>
   iOS 27.0 - 27.2.1</p>
-  <p><b>Fork release v1.0.33-ios27 (34)</b> — merged upstream v1.0.31.
-  <a href="https://github.com/da-vinci-noob/lara-f2/releases/tag/v1.0.33-ios27"><code>lara.ipa</code></a> ·
+  <p><b>Fork release v2.0.4-ios27 (52)</b> — merged upstream v2.0.4-terminus dynamic runtime.
+  <a href="https://github.com/da-vinci-noob/lara-f2/releases/tag/v2.0.4-ios27"><code>lara.ipa</code></a> ·
   <a href="https://github.com/da-vinci-noob/lara-f2/releases">All forks</a> ·
   <a href="https://github.com/Ping-2o/lara-f2/releases">Upstream releases</a> ·
   <a href="https://github.com/Ping-2o/lara-f2/issues">Issues</a>
