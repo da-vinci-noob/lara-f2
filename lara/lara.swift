@@ -102,7 +102,7 @@ struct lara: App {
                 _ = CyanideHomeURLHandler.handle(url)
             }
             .onAppear {
-                let isAutorun = CommandLine.arguments.contains("-autorun") || CommandLine.arguments.contains("-primtest") || CommandLine.arguments.contains("-rcprobe") || CommandLine.arguments.contains("-rctest") || CommandLine.arguments.contains("-rctwice") || CommandLine.arguments.contains("-rcdump2") || CommandLine.arguments.contains("-rcdump3") || CommandLine.arguments.contains("-lifetest") || CommandLine.arguments.contains("-sysinit") || CommandLine.arguments.contains("-sigtermtest") || CommandLine.arguments.contains("-doubleinit") || CommandLine.arguments.contains("-tweakstest")
+                let isAutorun = CommandLine.arguments.contains("-autorun") || CommandLine.arguments.contains("-primtest") || CommandLine.arguments.contains("-rcprobe") || CommandLine.arguments.contains("-rctest") || CommandLine.arguments.contains("-rctwice") || CommandLine.arguments.contains("-rcdump2") || CommandLine.arguments.contains("-rcdump3") || CommandLine.arguments.contains("-lifetest") || CommandLine.arguments.contains("-sysinit") || CommandLine.arguments.contains("-sigtermtest") || CommandLine.arguments.contains("-doubleinit") || CommandLine.arguments.contains("-tweakstest") || CommandLine.arguments.contains("-sbltest")
                 gAutorunMode = isAutorun
                 if isAutorun {
                     let docsPath = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first!.path
@@ -240,6 +240,19 @@ struct lara: App {
                                         mgr.respring()
                                     }
                                     DispatchQueue.main.asyncAfter(deadline: .now() + 10.0) { exit(0) }
+                                    return
+                                }
+                                if CommandLine.arguments.contains("-sbltest") && success {
+                                    mgr.rcinit(process: "SpringBoard", migbypass: false) { rcok in
+                                        print("[sbltest] rcinit=\(rcok ? 1 : 0)")
+                                        fflush(stdout)
+                                        guard rcok else {
+                                            mgr.teardownForLifecycle(reason: "sbltest-init-fail", reinitAfter: false)
+                                            DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { exit(1) }
+                                            return
+                                        }
+                                        runSblLifecycleTest(mgr)
+                                    }
                                     return
                                 }
                                 if CommandLine.arguments.contains("-tweakstest") && success {
@@ -674,6 +687,52 @@ struct lara: App {
         UIApplication.shared.endBackgroundTask(task)
         task = .invalid
     }
+}
+
+private func runSblLifecycleTest(_ mgr: laramgr) {
+    let defaults = UserDefaults.standard
+    defaults.set("builtin-ios6", forKey: "SnowBoardLiteSelectedThemeID")
+    defaults.set(true, forKey: "SnowBoardLiteEnabled")
+    func finish(_ reason: String) {
+        print("[sbltest] finish reason=\(reason) rcready=\(mgr.rcready) sbProc=\(mgr.sbProc != nil)")
+        fflush(stdout)
+        mgr.teardownForLifecycle(reason: "sbltest-done", reinitAfter: false, waitSeconds: 10)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { exit(0) }
+    }
+    func stopTheme(_ next: @escaping () -> Void) {
+        guard mgr.rcready else { next(); return }
+        CyanideHomeRuntime.runSpringBoardWithSession(mgr, name: "SBL test stop", work: { proc in
+            cy_sbl_stop(Unmanaged.passUnretained(proc).toOpaque())
+        }, completion: { ok in
+            print("[sbltest] stop=\(ok ? 1 : 0)")
+            fflush(stdout)
+            next()
+        })
+    }
+    func runCycle(_ n: Int) {
+        if n > 2 {
+            stopTheme { finish("cycles-complete") }
+            return
+        }
+        mgr.suspendForBackground {
+            print("[sbltest] cycle \(n) suspended rcready=\(mgr.rcready) sbProc=\(mgr.sbProc != nil)")
+            fflush(stdout)
+            mgr.handleSceneBecameActive()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 8.0) {
+                let pid = mgr.rcready ? mgr.rccall(name: "getpid") : 0
+                print("[sbltest] cycle \(n) resumed rcready=\(mgr.rcready) sbProc=\(mgr.sbProc != nil) getpid=\(pid)")
+                fflush(stdout)
+                runCycle(n + 1)
+            }
+        }
+    }
+    CyanideHomeRuntime.runSpringBoardWithSession(mgr, name: "SBL test apply", work: { proc in
+        cy_sbl_apply(Unmanaged.passUnretained(proc).toOpaque())
+    }, completion: { ok in
+        print("[sbltest] apply=\(ok ? 1 : 0) rcready=\(mgr.rcready)")
+        fflush(stdout)
+        runCycle(1)
+    })
 }
 
 // file picker fixes

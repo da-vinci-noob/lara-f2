@@ -2263,7 +2263,16 @@ static int themer_graft_icon_models_for_theme(NSDictionary<NSString *, NSData *>
 static int themer_collect_list_views(uint64_t listViewCls, uint64_t *lvs, int cap)
 {
     if (!r_is_objc_ptr(listViewCls) || !lvs || cap <= 0) return 0;
-    int n = sb_collect_views_in_windows_main(listViewCls, lvs, cap);
+    int n = 0;
+    // iOS 27: avoid the full window-tree walk on SpringBoard's main thread.
+    // Marshaling thousands of subview/class hops through the main run loop has
+    // deadlocked SpringBoard's run-loop locks (watchdog respring during a
+    // SnowBoard apply). Resolve the root folder's iconListView/dock models
+    // instead; fall back to the window walk only off iOS 27 or if root found
+    // nothing.
+    bool preferRoot = themer_host_ios_major() >= 27;
+    printf("[THEMER] collect start preferRoot=%d\n", preferRoot ? 1 : 0);
+    if (!preferRoot) n = sb_collect_views_in_windows_main(listViewCls, lvs, cap);
     uint64_t ctrlCls = r_class("SBIconController");
     uint64_t ctrl = (r_is_objc_ptr(ctrlCls) && r_responds_main(ctrlCls, "sharedInstance"))
         ? r_msg2_main(ctrlCls, "sharedInstance", 0, 0, 0, 0) : 0;
@@ -2277,6 +2286,9 @@ static int themer_collect_list_views(uint64_t listViewCls, uint64_t *lvs, int ca
         else if (r_responds_main(root, "rootFolderView")) folder = r_msg2_main(root, "rootFolderView", 0, 0, 0, 0);
         else if (r_responds_main(root, "contentView")) folder = r_msg2_main(root, "contentView", 0, 0, 0, 0);
     }
+    printf("[THEMER] collect ctrl=0x%llx mgr=0x%llx root=0x%llx folder=0x%llx\n",
+           (unsigned long long)ctrl, (unsigned long long)mgr,
+           (unsigned long long)root, (unsigned long long)folder);
     if (r_is_objc_ptr(folder) && r_responds_main(folder, "iconListViews")) {
         uint64_t lists = r_msg2_main_retained(folder, "iconListViews");
         if (r_is_objc_ptr(lists)) {
@@ -2301,6 +2313,11 @@ static int themer_collect_list_views(uint64_t listViewCls, uint64_t *lvs, int ca
             r_release(dock);
         }
     }
+    if (preferRoot && n == 0 && !ch_remote_session_is_broken()) {
+        printf("[THEMER] collect root empty; trying window walk\n");
+        n = sb_collect_views_in_windows_main(listViewCls, lvs, cap);
+    }
+    printf("[THEMER] collect done lists=%d\n", n);
     return n;
 }
 
