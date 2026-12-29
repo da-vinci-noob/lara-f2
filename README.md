@@ -3,7 +3,7 @@
   <h1>lara-f2</h1>
   <p><b>Profile-driven ANE F2 plane-ID kernel R/W customization toolbox.</b><br>
   iOS 27.0 - 27.2.1</p>
-  <p><b>Fork build v2.0.7-ios27 (55)</b> — 42-bit MTE aperture + kobject resolution fixes + SnowBoard/lifecycle stability fixes.
+  <p><b>Fork build v2.0.8-ios27 (56)</b> — 42-bit MTE aperture + kobject resolution fixes + SnowBoard/lifecycle stability fixes.
   <a href="https://github.com/da-vinci-noob/lara-f2/releases"><code>Releases</code></a> ·
   <a href="https://github.com/Ping-2o/lara-f2/releases">Upstream releases</a> ·
   <a href="https://github.com/Ping-2o/lara-f2/issues">Issues</a>
